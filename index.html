@@ -26,28 +26,6 @@
     <link rel="apple-touch-icon" href="logo1.png" />
 
     <style>
-        /* 🆕 استایل‌های اختصاصی اپلیکیشن موبایل (شبیه همراه بانک) */
-        @media screen and (min-width: 768px) {
-            body {
-                max-width: 480px !important;
-                margin: 0 auto !important;
-                background-color: #000 !important;
-                box-shadow: 0 0 50px rgba(0,0,0,0.8) !important;
-                min-height: 100vh !important;
-                overflow-x: hidden !important;
-                position: relative !important;
-            }
-            #bottomNavDirect, .statement-tabs, #messagesBell, #messagesOverlay, #newLoader, #loaderOk, #welcomeStatementOverlay {
-                max-width: 480px !important;
-                left: 50% !important;
-                right: auto !important;
-                transform: translateX(-50%) !important;
-            }
-            .statement-tabs { bottom: 140px !important; }
-            #bottomNavDirect { bottom: 0 !important; }
-            #messagesBell { right: calc(50% - 200px) !important; }
-        }
-
         .summary-section .summary-title { font-size: 1.7rem !important; font-weight: 800 !important; margin-bottom: 18px !important; }
         .summary-section .summary-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 14px !important; }
         .summary-section .summary-card { padding: 18px 12px !important; border-radius: 16px !important; text-align: center !important; }
@@ -144,43 +122,6 @@
 </head>
 <body>
 
-    <!-- 🆕 اسکریپت مدیریت رفتار اپلیکیشن موبایل -->
-    <script>
-        (function() {
-            // ۱. جلوگیری از باز شدن لینک‌ها در مرورگر خارجی
-            document.addEventListener('click', function(e) {
-                var target = e.target.closest('a');
-                if (target) {
-                    var targetBlank = target.getAttribute('target') === '_blank';
-                    var href = target.getAttribute('href');
-                    
-                    if (targetBlank && href) {
-                        e.preventDefault();
-                        if (href.startsWith('sms:') || href.startsWith('tel:') || href.startsWith('mailto:')) {
-                            window.location.href = href;
-                        } else {
-                            window.location.href = href;
-                        }
-                    }
-                }
-            }, true);
-
-            // ۲. مدیریت window.open
-            var originalWindowOpen = window.open;
-            window.open = function(url, name, features) {
-                if (url && !url.startsWith('sms:') && !url.startsWith('tel:') && !url.startsWith('mailto:')) {
-                    window.location.href = url;
-                    return null;
-                }
-                return originalWindowOpen.call(window, url, name, features);
-            };
-
-            // ۳. تنظیم viewport برای اپلیکیشن
-            document.querySelector('meta[name="viewport"]').setAttribute('content', 
-                'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
-        })();
-    </script>
-
     <div class="loaderGlow g1"></div>
     <div class="loaderGlow g2"></div>
     <canvas id="loaderFx"></canvas>
@@ -254,7 +195,7 @@
                 </div>
             </div>
 
-            <!-- 🆕 افکت‌های بصری -->
+                        <!-- 🆕 افکت‌های بصری -->
             <div class="settings-section">
                 <div class="settings-subtitle"><i class="fas fa-magic"></i> افکت‌های بصری</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -325,7 +266,7 @@
                 <label><i class="fas fa-user"></i> نام کاربری</label>
                 <input type="text" id="loginUsername" placeholder="نام کاربری خود را وارد کنید" autocomplete="username">
             </div>
-            <div class="input-group">
+                        <div class="input-group">
                 <label><i class="fas fa-lock"></i> رمز عبور</label>
                 <input type="password" id="loginPassword" placeholder="رمز عبور خود را وارد کنید" autocomplete="current-password">
                 <button type="button" onclick="togglePassword('loginPassword','loginPwdIcon')"><i id="loginPwdIcon" class="fas fa-eye"></i></button>
@@ -422,36 +363,36 @@
     // نمایش نوار پایین
     // ============================================================
     function updateBottomNavVisibility() {
-        var nav = document.getElementById('bottomNavDirect');
-        if (!nav) return;
-        
-        var loginPage = document.getElementById('loginPage');
-        var newLoader = document.getElementById('newLoader');
-        var loaderOk = document.getElementById('loaderOk');
-        
-        var isLoginVisible = loginPage && loginPage.style.display !== 'none' && loginPage.offsetParent !== null;
-        var isLoaderVisible = (newLoader && newLoader.offsetParent !== null) || (loaderOk && loaderOk.offsetParent !== null);
-        
-        if (isLoginVisible || isLoaderVisible) {
-            nav.style.display = 'none';
-            return;
-        }
-        
-        var isLoggedIn = false;
-        try {
-            if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) {
-                isLoggedIn = true;
-            }
-        } catch(e) {}
-        
-        var isInMenu = (typeof currentPage !== 'undefined' && currentPage === 'menu');
-        
-        if (isLoggedIn && isInMenu) {
-            nav.style.display = 'flex';
-        } else {
-            nav.style.display = 'none';
-        }
+    var nav = document.getElementById('bottomNavDirect');
+    if (!nav) return;
+    
+    var loginPage = document.getElementById('loginPage');
+    var newLoader = document.getElementById('newLoader');
+    var loaderOk = document.getElementById('loaderOk');
+    
+    var isLoginVisible = loginPage && loginPage.style.display !== 'none' && loginPage.offsetParent !== null;
+    var isLoaderVisible = (newLoader && newLoader.offsetParent !== null) || (loaderOk && loaderOk.offsetParent !== null);
+    
+    if (isLoginVisible || isLoaderVisible) {
+        nav.style.display = 'none';
+        return;
     }
+    
+    var isLoggedIn = false;
+    try {
+        if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) {
+            isLoggedIn = true;
+        }
+    } catch(e) {}
+    
+    var isInMenu = (typeof currentPage !== 'undefined' && currentPage === 'menu');
+    
+    if (isLoggedIn && isInMenu) {
+        nav.style.display = 'flex';
+    } else {
+        nav.style.display = 'none';
+    }
+}
     document.addEventListener('DOMContentLoaded', updateBottomNavVisibility);
     window.addEventListener('load', updateBottomNavVisibility);
     setInterval(updateBottomNavVisibility, 500);
@@ -521,11 +462,11 @@
                 try { if (typeof stopKeepAlive === 'function') stopKeepAlive(); } catch(e) {}
                 try { if (typeof updateFloatingButtons === 'function') updateFloatingButtons(); } catch(e) {}
                 try { 
-                    localStorage.removeItem('currentUser'); 
-                    sessionStorage.removeItem('currentUser'); 
-                    localStorage.removeItem('selectedMemberId');
-                    localStorage.removeItem('sandogh_members_cache');
-                } catch(e) {}
+    localStorage.removeItem('currentUser'); 
+    sessionStorage.removeItem('currentUser'); 
+    localStorage.removeItem('selectedMemberId');
+    localStorage.removeItem('sandogh_members_cache');
+} catch(e) {}
                 
                 location.reload();
             };
@@ -636,12 +577,12 @@
         
         var res = loginResult;
         currentUser = res.user;
-        try {
-            localStorage.setItem('currentUser', JSON.stringify(currentUser));
-            console.log('✅ currentUser ذخیره شد');
-        } catch(e) {
-            console.warn('⚠️ خطا در ذخیره currentUser:', e);
-        }
+       try {
+    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    console.log('✅ currentUser ذخیره شد');
+} catch(e) {
+    console.warn('⚠️ خطا در ذخیره currentUser:', e);
+}
         var tempMember = {
             id: currentUser.id || currentUser.accountNumber || currentUser.username,
             firstName: currentUser.firstName || 'کاربر',
@@ -872,7 +813,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function renderContentPage(page, content) {
+        function renderContentPage(page, content) {
         let pageContent = '';
         switch (page) {
             case 'profile':     pageContent = (typeof renderProfileContent === 'function') ? renderProfileContent() : '<div>خطا</div>'; break;
@@ -911,355 +852,350 @@
 
     console.log('✅ سیستم صندوق اتحاد بارگذاری شد');
     </script>
-
     <!-- 🆕 پنجره شناور پیام‌رسان -->
-    <div id="messagesOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:99999;backdrop-filter:blur(4px);">
-        <div id="messagesWindow" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:500px;height:85vh;max-height:700px;background:#1a1a2e;border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,0.7);border:2px solid rgba(139,92,246,0.4);display:flex;flex-direction:column;animation:msgOpen 0.3s ease;">
-            
-            <!-- هدر پنجره -->
-            <div style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-                <div style="display:flex;align-items:center;gap:8px;color:#fff;font-weight:900;font-size:1rem;">
-                    <i class="fas fa-envelope"></i>
-                    <span>پیام‌رسان</span>
-                </div>
-                <button onclick="closeMessagesWindow()" style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.2);border:none;color:#fff;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;font-family:inherit;">
-                    <i class="fas fa-times"></i>
-                </button>
+<div id="messagesOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:99999;backdrop-filter:blur(4px);">
+    <div id="messagesWindow" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:500px;height:85vh;max-height:700px;background:#1a1a2e;border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,0.7);border:2px solid rgba(139,92,246,0.4);display:flex;flex-direction:column;animation:msgOpen 0.3s ease;">
+        
+        <!-- هدر پنجره -->
+        <div style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+            <div style="display:flex;align-items:center;gap:8px;color:#fff;font-weight:900;font-size:1rem;">
+                <i class="fas fa-envelope"></i>
+                <span>پیام‌رسان</span>
             </div>
-            
-            <!-- iframe پیام‌رسان -->
-            <iframe id="messagesFrame" src="" style="flex:1;width:100%;border:none;background:#1a1a2e;" allow="clipboard-write"></iframe>
+            <button onclick="closeMessagesWindow()" style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.2);border:none;color:#fff;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;font-family:inherit;">
+                <i class="fas fa-times"></i>
+            </button>
         </div>
+        
+        <!-- iframe پیام‌رسان -->
+        <iframe id="messagesFrame" src="" style="flex:1;width:100%;border:none;background:#1a1a2e;" allow="clipboard-write"></iframe>
     </div>
+</div>
 
-    <style>
-    @keyframes msgOpen {
-        from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
-        to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+<style>
+@keyframes msgOpen {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+</style>
+
+<script>
+// ============================================================
+// 🆕 توابع پنجره شناور پیام‌رسان
+// ============================================================
+window.openMessagesWindow = function() {
+  var overlay = document.getElementById('messagesOverlay');
+  var frame = document.getElementById('messagesFrame');
+  if (overlay && frame) {
+    var userId = '', userName = '';
+    try {
+      if (typeof currentUser !== 'undefined' && currentUser) {
+        userId = currentUser.id || currentUser.accountNumber || currentUser.username || currentUser.memberId || '';
+        userName = currentUser.firstName || currentUser.name || '';
+      }
+    } catch(e) {}
+    var url = 'messages.html?v=' + Date.now();
+    if (userId) url += '&user=' + encodeURIComponent(userId);
+    if (userName) url += '&name=' + encodeURIComponent(userName);
+    frame.src = url;
+    overlay.style.display = 'block';
+    document.body.style.overflow = 'hidden';
+  }
+};
+
+window.closeMessagesWindow = function() {
+    console.log('🔙 بستن پنجره پیام‌رسان...');
+    var overlay = document.getElementById('messagesOverlay');
+    if (overlay) overlay.style.display = 'none';
+    
+    // برگردوندن اسکرول
+    document.body.style.overflow = '';
+    
+    // پاک کردن src که دفعه بعد دوباره لود بشه
+    var frame = document.getElementById('messagesFrame');
+    if (frame) frame.src = 'about:blank';
+    
+    // چک کردن پیام‌های جدید
+    if (typeof checkUnreadMessages === 'function') {
+        checkUnreadMessages();
     }
-    </style>
+};
+</script>
+    <!-- 🆕 آیکون پاکت نامه شناور -->
+<button id="messagesBell" onclick="openMessagesWindow()" style="display:none;position:fixed;bottom:100px;right:16px;width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#7c3aed);border:3px solid #ffd700;cursor:pointer;z-index:9998;box-shadow:0 6px 25px rgba(139,92,246,0.6);display:none;align-items:center;justify-content:center;font-size:1.6rem;color:#fff;transition:all 0.3s;">
+    <i class="fas fa-envelope"></i>
+    <span id="messagesBadge" style="display:none;position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;width:24px;height:24px;border-radius:50%;font-size:0.75rem;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(239,68,68,0.6);">0</span>
+</button>
 
+<style>
+#messagesBell:hover {
+    transform: scale(1.1);
+    box-shadow: 0 8px 30px rgba(139,92,246,0.8) !important;
+}
+#messagesBell.pulse {
+    animation: bellPulse 2s infinite;
+}
+@keyframes bellPulse {
+    0%, 100% { box-shadow: 0 6px 25px rgba(139,92,246,0.6), 0 0 0 0 rgba(139,92,246,0.7); }
+    50% { box-shadow: 0 6px 25px rgba(139,92,246,0.6), 0 0 0 15px rgba(139,92,246,0); }
+}
+</style>
+
+<script>
+// ============================================================
+// 🆕 چک کردن پیام‌های خوانده‌نشده
+// ============================================================
+window.checkUnreadMessages = function() {
+    // اگه کاربر لاگین نکرده، کاری نکن
+    if (typeof currentUser === 'undefined' || !currentUser || !currentUser.accountNumber) {
+        return;
+    }
+    
+    // مخفی کردن دکمه اگه توی صفحه لاگین هستیم
+    if (typeof currentPage !== 'undefined' && (currentPage === 'login' || !currentPage)) {
+        var bell = document.getElementById('messagesBell');
+        if (bell) bell.style.display = 'none';
+        return;
+    }
+    
+    var userId = currentUser.accountNumber;
+    var API = 'https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVPfuTv08_EO1Vys0YNauITE0cGrKYypxHeNhLcjr/exec';
+    
+    fetch(API + '?action=getAllMessagesForUser&user=' + encodeURIComponent(userId), { cache: 'no-cache' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            if (d.ok && d.messages) {
+                // پیام‌های خوانده‌نشده
+                var unread = d.messages.filter(function(m) {
+                    return m.status === 'new' && String(m.from_id) !== String(userId);
+                }).length;
+                
+                var bell = document.getElementById('messagesBell');
+                var badge = document.getElementById('messagesBadge');
+                
+                if (bell) {
+                    bell.style.display = 'flex';
+                    
+                    if (unread > 0) {
+                        if (badge) {
+                            badge.textContent = unread;
+                            badge.style.display = 'flex';
+                        }
+                        bell.classList.add('pulse');
+                    } else {
+                        if (badge) badge.style.display = 'none';
+                        bell.classList.remove('pulse');
+                    }
+                }
+            }
+        })
+        .catch(function(e) {
+            console.log('⚠️ خطا در چک پیام‌ها:', e.message);
+        });
+};
+
+// ============================================================
+// شروع چک کردن پیام‌ها بعد از لاگین
+// ============================================================
+document.addEventListener('DOMContentLoaded', function() {
+    // هر ۳۰ ثانیه چک کن
+    setTimeout(function() {
+        checkUnreadMessages();
+        setInterval(checkUnreadMessages, 30000);
+    }, 3000);
+});
+</script>
     <script>
-    // ============================================================
-    // 🆕 توابع پنجره شناور پیام‌رسان
-    // ============================================================
-    window.openMessagesWindow = function() {
-      var overlay = document.getElementById('messagesOverlay');
-      var frame = document.getElementById('messagesFrame');
-      if (overlay && frame) {
-        var userId = '', userName = '';
-        try {
-          if (typeof currentUser !== 'undefined' && currentUser) {
-            userId = currentUser.id || currentUser.accountNumber || currentUser.username || currentUser.memberId || '';
-            userName = currentUser.firstName || currentUser.name || '';
-          }
-        } catch(e) {}
-        var url = 'messages.html?v=' + Date.now();
-        if (userId) url += '&user=' + encodeURIComponent(userId);
-        if (userName) url += '&name=' + encodeURIComponent(userName);
-        frame.src = url;
+// ============================================================
+// 🆕 دریافت پیام از iframe پیام‌رسان
+// ============================================================
+window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'messagesUpdate') {
+        console.log('📩 پیام از iframe:', event.data);
+        
+        var unread = event.data.unread || 0;
+        var bell = document.getElementById('messagesBell');
+        var badge = document.getElementById('messagesBadge');
+        
+        if (bell) {
+            bell.style.display = 'flex';
+            
+            if (unread > 0) {
+                if (badge) {
+                    badge.textContent = unread;
+                    badge.style.display = 'flex';
+                }
+                bell.classList.add('pulse');
+            } else {
+                if (badge) badge.style.display = 'none';
+                bell.classList.remove('pulse');
+            }
+        }
+    }
+});
+</script>
+    <!-- 🆕 آیکون پاکت نامه -->
+<button id="messagesBell" onclick="openMessagesWindow()" style="position:fixed;bottom:100px;right:16px;width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#7c3aed);border:3px solid #ffd700;cursor:pointer;z-index:9998;box-shadow:0 6px 25px rgba(139,92,246,0.6);display:none;align-items:center;justify-content:center;font-size:1.6rem;color:#fff;">
+    <i class="fas fa-envelope"></i>
+    <span id="messagesBadge" style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;width:24px;height:24px;border-radius:50%;font-size:0.75rem;font-weight:900;display:none;align-items:center;justify-content:center;border:2px solid #fff;">0</span>
+</button>
+
+<!-- 🆕 پنجره شناور پیام‌رسان -->
+<div id="messagesOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:99999;backdrop-filter:blur(4px);">
+    <div id="messagesWindow" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:500px;height:85vh;max-height:700px;background:#1a1a2e;border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,0.7);border:2px solid rgba(139,92,246,0.4);display:flex;flex-direction:column;">
+        <div style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+            <div style="display:flex;align-items:center;gap:8px;color:#fff;font-weight:900;font-size:1rem;">
+                <i class="fas fa-envelope"></i>
+                <span>پیام‌رسان</span>
+            </div>
+            <button onclick="closeMessagesWindow()" style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.2);border:none;color:#fff;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;font-family:inherit;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <iframe id="messagesFrame" src="" style="flex:1;width:100%;border:none;background:#1a1a2e;"></iframe>
+    </div>
+</div>
+
+<script>
+console.log('🚀 کد پیام‌رسان بارگذاری شد');
+
+window.openMessagesWindow = function() {
+    console.log('📨 باز کردن پنجره پیام‌رسان...');
+    var overlay = document.getElementById('messagesOverlay');
+    var frame = document.getElementById('messagesFrame');
+    
+    if (overlay && frame) {
+        if (!frame.src || frame.src === 'about:blank' || frame.src.indexOf('messages.html') === -1) {
+            frame.src = 'messages.html?v=' + Date.now();
+        }
         overlay.style.display = 'block';
         document.body.style.overflow = 'hidden';
-      }
-    };
-
-    window.closeMessagesWindow = function() {
-        console.log('🔙 بستن پنجره پیام‌رسان...');
-        var overlay = document.getElementById('messagesOverlay');
-        if (overlay) overlay.style.display = 'none';
-        
-        // برگردوندن اسکرول
-        document.body.style.overflow = '';
-        
-        // پاک کردن src که دفعه بعد دوباره لود بشه
-        var frame = document.getElementById('messagesFrame');
-        if (frame) frame.src = 'about:blank';
-        
-        // چک کردن پیام‌های جدید
-        if (typeof checkUnreadMessages === 'function') {
-            checkUnreadMessages();
-        }
-    };
-    </script>
-
-    <!-- 🆕 آیکون پاکت نامه شناور -->
-    <button id="messagesBell" onclick="openMessagesWindow()" style="display:none;position:fixed;bottom:100px;right:16px;width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#7c3aed);border:3px solid #ffd700;cursor:pointer;z-index:9998;box-shadow:0 6px 25px rgba(139,92,246,0.6);display:none;align-items:center;justify-content:center;font-size:1.6rem;color:#fff;transition:all 0.3s;">
-        <i class="fas fa-envelope"></i>
-        <span id="messagesBadge" style="display:none;position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;width:24px;height:24px;border-radius:50%;font-size:0.75rem;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(239,68,68,0.6);">0</span>
-    </button>
-
-    <style>
-    #messagesBell:hover {
-        transform: scale(1.1);
-        box-shadow: 0 8px 30px rgba(139,92,246,0.8) !important;
     }
-    #messagesBell.pulse {
-        animation: bellPulse 2s infinite;
+};
+
+window.closeMessagesWindow = function() {
+    console.log('🔙 بستن پنجره پیام‌رسان...');
+    var overlay = document.getElementById('messagesOverlay');
+    if (overlay) overlay.style.display = 'none';
+    document.body.style.overflow = '';
+    
+    var frame = document.getElementById('messagesFrame');
+    if (frame) frame.src = 'about:blank';
+    
+    if (typeof checkUnreadMessages === 'function') {
+        setTimeout(checkUnreadMessages, 500);
     }
-    @keyframes bellPulse {
-        0%, 100% { box-shadow: 0 6px 25px rgba(139,92,246,0.6), 0 0 0 0 rgba(139,92,246,0.7); }
-        50% { box-shadow: 0 6px 25px rgba(139,92,246,0.6), 0 0 0 15px rgba(139,92,246,0); }
+};
+
+window.checkUnreadMessages = function() {
+    console.log('🔍 چک پیام‌های جدید...');
+    
+    if (typeof currentUser === 'undefined' || !currentUser) {
+        console.log('❌ currentUser نیست');
+        return;
     }
-    </style>
-
-    <script>
-    // ============================================================
-    // 🆕 چک کردن پیام‌های خوانده‌نشده
-    // ============================================================
-    window.checkUnreadMessages = function() {
-        // اگه کاربر لاگین نکرده، کاری نکن
-        if (typeof currentUser === 'undefined' || !currentUser || !currentUser.accountNumber) {
-            return;
-        }
-        
-        // مخفی کردن دکمه اگه توی صفحه لاگین هستیم
-        if (typeof currentPage !== 'undefined' && (currentPage === 'login' || !currentPage)) {
-            var bell = document.getElementById('messagesBell');
-            if (bell) bell.style.display = 'none';
-            return;
-        }
-        
-        var userId = currentUser.accountNumber;
-        var API = 'https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVPfuTv08_EO1Vys0YNauITE0cGrKYypxHeNhLcjr/exec';
-        
-        fetch(API + '?action=getAllMessagesForUser&user=' + encodeURIComponent(userId), { cache: 'no-cache' })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d.ok && d.messages) {
-                    // پیام‌های خوانده‌نشده
-                    var unread = d.messages.filter(function(m) {
-                        return m.status === 'new' && String(m.from_id) !== String(userId);
-                    }).length;
-                    
-                    var bell = document.getElementById('messagesBell');
-                    var badge = document.getElementById('messagesBadge');
-                    
-                    if (bell) {
-                        bell.style.display = 'flex';
-                        
-                        if (unread > 0) {
-                            if (badge) {
-                                badge.textContent = unread;
-                                badge.style.display = 'flex';
-                            }
-                            bell.classList.add('pulse');
-                        } else {
-                            if (badge) badge.style.display = 'none';
-                            bell.classList.remove('pulse');
-                        }
-                    }
-                }
-            })
-            .catch(function(e) {
-                console.log('⚠️ خطا در چک پیام‌ها:', e.message);
-            });
-    };
-
-    // ============================================================
-    // شروع چک کردن پیام‌ها بعد از لاگین
-    // ============================================================
-    document.addEventListener('DOMContentLoaded', function() {
-        // هر ۳۰ ثانیه چک کن
-        setTimeout(function() {
-            checkUnreadMessages();
-            setInterval(checkUnreadMessages, 30000);
-        }, 3000);
-    });
-    </script>
-
-    <script>
-    // ============================================================
-    // 🆕 دریافت پیام از iframe پیام‌رسان
-    // ============================================================
-    window.addEventListener('message', function(event) {
-        if (event.data && event.data.type === 'messagesUpdate') {
-            console.log('📩 پیام از iframe:', event.data);
+    
+    if (!currentUser.accountNumber && !currentUser.username) {
+        console.log('❌ accountNumber/username نیست');
+        return;
+    }
+    
+    if (typeof currentPage !== 'undefined' && currentPage === 'login') {
+        return;
+    }
+    
+    var userId = currentUser.accountNumber || currentUser.username;
+    var API = 'https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVPfuTv08_EO1Vys0YNauITE0cGrKYypxHeNhLcjr/exec';
+    
+    fetch(API + '?action=getAllMessagesForUser&user=' + encodeURIComponent(userId), { cache: 'no-cache' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            console.log('📩 نتیجه:', d.ok ? '✅' : '❌', d.messages ? d.messages.length + ' پیام' : '');
             
-            var unread = event.data.unread || 0;
-            var bell = document.getElementById('messagesBell');
-            var badge = document.getElementById('messagesBadge');
-            
-            if (bell) {
-                bell.style.display = 'flex';
+            if (d.ok && d.messages) {
+                var unread = d.messages.filter(function(m) {
+                    return m.status === 'new' && String(m.from_id) !== String(userId);
+                }).length;
                 
-                if (unread > 0) {
-                    if (badge) {
-                        badge.textContent = unread;
-                        badge.style.display = 'flex';
+                var bell = document.getElementById('messagesBell');
+                var badge = document.getElementById('messagesBadge');
+                
+                if (bell) {
+                    bell.style.display = 'flex';
+                    console.log('✅ پاکت نمایش داده شد. نخوانده:', unread);
+                    
+                    if (unread > 0) {
+                        if (badge) {
+                            badge.textContent = unread;
+                            badge.style.display = 'flex';
+                        }
+                    } else {
+                        if (badge) badge.style.display = 'none';
                     }
-                    bell.classList.add('pulse');
-                } else {
-                    if (badge) badge.style.display = 'none';
-                    bell.classList.remove('pulse');
                 }
             }
-        }
-    });
-    </script>
+        })
+        .catch(function(e) {
+            console.log('⚠️ خطا:', e.message);
+        });
+};
 
-    <!-- 🆕 آیکون پاکت نامه -->
-    <button id="messagesBell" onclick="openMessagesWindow()" style="position:fixed;bottom:100px;right:16px;width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#7c3aed);border:3px solid #ffd700;cursor:pointer;z-index:9998;box-shadow:0 6px 25px rgba(139,92,246,0.6);display:none;align-items:center;justify-content:center;font-size:1.6rem;color:#fff;">
-        <i class="fas fa-envelope"></i>
-        <span id="messagesBadge" style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;width:24px;height:24px;border-radius:50%;font-size:0.75rem;font-weight:900;display:none;align-items:center;justify-content:center;border:2px solid #fff;">0</span>
-    </button>
-
-    <!-- 🆕 پنجره شناور پیام‌رسان -->
-    <div id="messagesOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:99999;backdrop-filter:blur(4px);">
-        <div id="messagesWindow" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:500px;height:85vh;max-height:700px;background:#1a1a2e;border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,0.7);border:2px solid rgba(139,92,246,0.4);display:flex;flex-direction:column;">
-            <div style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-                <div style="display:flex;align-items:center;gap:8px;color:#fff;font-weight:900;font-size:1rem;">
-                    <i class="fas fa-envelope"></i>
-                    <span>پیام‌رسان</span>
-                </div>
-                <button onclick="closeMessagesWindow()" style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.2);border:none;color:#fff;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;font-family:inherit;">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <iframe id="messagesFrame" src="" style="flex:1;width:100%;border:none;background:#1a1a2e;"></iframe>
-        </div>
-    </div>
-
-    <script>
-    console.log('🚀 کد پیام‌رسان بارگذاری شد');
-
-    window.openMessagesWindow = function() {
-        console.log('📨 باز کردن پنجره پیام‌رسان...');
-        var overlay = document.getElementById('messagesOverlay');
-        var frame = document.getElementById('messagesFrame');
-        
-        if (overlay && frame) {
-            if (!frame.src || frame.src === 'about:blank' || frame.src.indexOf('messages.html') === -1) {
-                frame.src = 'messages.html?v=' + Date.now();
-            }
-            overlay.style.display = 'block';
-            document.body.style.overflow = 'hidden';
-        }
-    };
-
-    window.closeMessagesWindow = function() {
-        console.log('🔙 بستن پنجره پیام‌رسان...');
-        var overlay = document.getElementById('messagesOverlay');
-        if (overlay) overlay.style.display = 'none';
-        document.body.style.overflow = '';
-        
-        var frame = document.getElementById('messagesFrame');
-        if (frame) frame.src = 'about:blank';
-        
-        if (typeof checkUnreadMessages === 'function') {
-            setTimeout(checkUnreadMessages, 500);
-        }
-    };
-
-    window.checkUnreadMessages = function() {
-        console.log('🔍 چک پیام‌های جدید...');
-        
-        if (typeof currentUser === 'undefined' || !currentUser) {
-            console.log('❌ currentUser نیست');
-            return;
-        }
-        
-        if (!currentUser.accountNumber && !currentUser.username) {
-            console.log('❌ accountNumber/username نیست');
-            return;
-        }
-        
-        if (typeof currentPage !== 'undefined' && currentPage === 'login') {
-            return;
-        }
-        
-        var userId = currentUser.accountNumber || currentUser.username;
-        var API = 'https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVPfuTv08_EO1Vys0YNauITE0cGrKYypxHeNhLcjr/exec';
-        
-        fetch(API + '?action=getAllMessagesForUser&user=' + encodeURIComponent(userId), { cache: 'no-cache' })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                console.log('📩 نتیجه:', d.ok ? '✅' : '❌', d.messages ? d.messages.length + ' پیام' : '');
-                
-                if (d.ok && d.messages) {
-                    var unread = d.messages.filter(function(m) {
-                        return m.status === 'new' && String(m.from_id) !== String(userId);
-                    }).length;
-                    
-                    var bell = document.getElementById('messagesBell');
-                    var badge = document.getElementById('messagesBadge');
-                    
-                    if (bell) {
-                        bell.style.display = 'flex';
-                        console.log('✅ پاکت نمایش داده شد. نخوانده:', unread);
-                        
-                        if (unread > 0) {
-                            if (badge) {
-                                badge.textContent = unread;
-                                badge.style.display = 'flex';
-                            }
-                        } else {
-                            if (badge) badge.style.display = 'none';
-                        }
-                    }
-                }
-            })
-            .catch(function(e) {
-                console.log('⚠️ خطا:', e.message);
-            });
-    };
-
-    window.addEventListener('message', function(event) {
-        if (event.data && event.data.type === 'messagesUpdate') {
-            checkUnreadMessages();
-        }
-    });
-
-    // شروع خودکار بعد از لاگین
-    document.addEventListener('DOMContentLoaded', function() {
-        setTimeout(function() {
-            checkUnreadMessages();
-            setInterval(checkUnreadMessages, 30000);
-        }, 3000);
-    });
-
-    console.log('✅ توابع پیام‌رسان آماده است');
-    </script>
-
-    <style>
-    /* 🆕 پیش‌فرض: بدون padding-top */
-    body {
-        padding-top: 0 !important;
+window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'messagesUpdate') {
+        checkUnreadMessages();
     }
-    </style>
+});
 
-    <script>
-    // 🆕 چک کن اگه هدر مخفی بود، padding-top رو صفر کن
+// شروع خودکار بعد از لاگین
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(function() {
+        checkUnreadMessages();
+        setInterval(checkUnreadMessages, 30000);
+    }, 3000);
+});
+
+console.log('✅ توابع پیام‌رسان آماده است');
+</script>
+    <style>
+/* 🆕 پیش‌فرض: بدون padding-top */
+body {
+    padding-top: 0 !important;
+}
+</style>
+
+<script>
+// 🆕 چک کن اگه هدر مخفی بود، padding-top رو صفر کن
+setInterval(function() {
+    var hdr = document.getElementById('mainHeader');
+    if (!hdr || hdr.style.display === 'none' || hdr.offsetHeight === 0) {
+        if (document.body.style.paddingTop !== '0px') {
+            document.body.style.paddingTop = '0px';
+        }
+    }
+}, 300);
+
+console.log('✅ ریست padding-top فعال شد');
+</script>
+
+<!-- 🆕 نمایش دائمی پاکت نامه -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
     setInterval(function() {
-        var hdr = document.getElementById('mainHeader');
-        if (!hdr || hdr.style.display === 'none' || hdr.offsetHeight === 0) {
-            if (document.body.style.paddingTop !== '0px') {
-                document.body.style.paddingTop = '0px';
-            }
+        var bell = document.getElementById('messagesBell');
+        if (bell && (typeof currentUser !== 'undefined' && currentUser) && bell.style.display === 'none') {
+            bell.style.display = 'flex';
         }
-    }, 300);
+    }, 1000);
+});
+</script>
 
-    console.log('✅ ریست padding-top فعال شد');
-    </script>
-
-    <!-- 🆕 نمایش دائمی پاکت نامه -->
-    <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        setInterval(function() {
-            var bell = document.getElementById('messagesBell');
-            if (bell && (typeof currentUser !== 'undefined' && currentUser) && bell.style.display === 'none') {
-                bell.style.display = 'flex';
-            }
-        }, 1000);
-    });
-    </script>
-
-    <script>
+<script>
     // ============================================================
     // 🆕 سیستم افکت‌های بصری (نسخه نهایی و یکپارچه)
     // ============================================================
     
     // ۱. تنظیمات پیش‌فرض (برف روشن)
-    window.EFFECTS = { rain: false, snow: true, stars: false, leaves: false };
+        window.EFFECTS = { rain: false, snow: true, stars: false, leaves: false };
     var rainAnim, snowAnim, starsAnim;
 
     // ۲. خواندن تنظیمات
@@ -1416,8 +1352,7 @@
             window.updateEffectButtons();
         }, 1000);
     });
-    </script>
-
+</script>
     <script>
     // 🆕 اجرای افکت پیش‌فرض بعد از لاگین
     window.addEventListener('load', function() {
@@ -1454,8 +1389,7 @@
             }
         }, 2000); // ۲ ثانیه صبر می‌کنیم تا برنامه لود شود
     });
-    </script>
-
+</script>
     <style>
     /* 🎨 تغییر رنگ صفحه بارگذاری به آبی پررنگ و درخشان */
     
@@ -1501,160 +1435,159 @@
         background: rgba(0, 51, 102, 0.9) !important;
         color: #e0f2fe !important;
     }
-    </style>
-
+</style>
     <!-- 🆕 کانتینر مودال صورتحساب (iframe) -->
-    <div id="welcomeStatementOverlay" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.85);backdrop-filter:blur(6px);z-index:99999999;align-items:center;justify-content:center;padding:10px;">
-        <iframe id="welcomeStatementFrame" src="" style="width:100%;max-width:520px;height:90vh;border:none;border-radius:24px;background:transparent;overflow:hidden;"></iframe>
-    </div>
+<div id="welcomeStatementOverlay" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.85);backdrop-filter:blur(6px);z-index:99999999;align-items:center;justify-content:center;padding:10px;">
+    <iframe id="welcomeStatementFrame" src="" style="width:100%;max-width:520px;height:90vh;border:none;border-radius:24px;background:transparent;overflow:hidden;"></iframe>
+</div>
 
-    <script>
-    // 🆕 نمایش مودال صورتحساب
-    function showWelcomeStatementIframe() {
-        if (typeof currentUser === 'undefined' || !currentUser) return;
-        
-        var member = members.find(function(m) {
-            return String(m.id) === String(currentUser.memberId) || 
-                   String(m.accountNumber) === String(currentUser.accountNumber);
-        });
-        if (!member) return;
+<script>
+// 🆕 نمایش مودال صورتحساب
+function showWelcomeStatementIframe() {
+    if (typeof currentUser === 'undefined' || !currentUser) return;
+    
+    var member = members.find(function(m) {
+        return String(m.id) === String(currentUser.memberId) || 
+               String(m.accountNumber) === String(currentUser.accountNumber);
+    });
+    if (!member) return;
 
-        var memberTxns = (transactionsByMember.get(String(member.id)) || [])
-            .sort(function(a, b) { return (parseInt(b['ID']) || 0) - (parseInt(a['ID']) || 0); });
+    var memberTxns = (transactionsByMember.get(String(member.id)) || [])
+        .sort(function(a, b) { return (parseInt(b['ID']) || 0) - (parseInt(a['ID']) || 0); });
 
-        var latestTx = memberTxns.length > 0 ? memberTxns[0] : null;
-        var previousTx = memberTxns.length > 1 ? memberTxns[1] : null;
+    var latestTx = memberTxns.length > 0 ? memberTxns[0] : null;
+    var previousTx = memberTxns.length > 1 ? memberTxns[1] : null;
 
         var data = {
-            name: member.firstName || '---',
-            accountNumber: member.accountNumber || '---',
-            phone: member.phone1 || '---',
-            lastDate: latestTx ? (latestTx['تاریخ تراکنش'] || '---') : '---',
-            prevBalance: previousTx ? Number(previousTx['موجودی'] || 0).toLocaleString('fa-IR') : '---',
-            salary: latestTx ? Number(latestTx['مقرری ماهانه'] || 0).toLocaleString('fa-IR') : '---',
-            txAmount: latestTx ? Number(latestTx['مبلغ تراکنش'] || 0).toLocaleString('fa-IR') : '---',
-            balance: latestTx ? Number(latestTx['موجودی'] || 0).toLocaleString('fa-IR') : '---',
-            savings: latestTx ? Number(latestTx['وضعیت پس انداز'] || 0).toLocaleString('fa-IR') : '---',
-            loanAmount: member.mabVam1 ? Number(member.mabVam1).toLocaleString('fa-IR') : '---',
-            loanDate: member.loanReceiveDate || '---',
-            totalInst: member.totalInstallments || '---',
-            instAmount: member.installmentAmount ? Number(member.installmentAmount).toLocaleString('fa-IR') : '---',
-            paidInst: latestTx ? (latestTx['تعداد قسط پرداخت شده'] || 0) : 0,
-            remainInst: latestTx ? (latestTx['تعداد قسط مانده'] || 0) : 0,
-            lastInstDate: member.lastInstallmentDate || '---',
-            loanBal: latestTx ? Number(latestTx['مانده وام'] || 0).toLocaleString('fa-IR') : '---',
-            txDate: latestTx ? (latestTx['تاریخ تراکنش'] || '---') : '---',
-            txTrader: latestTx ? (latestTx['نام تراکنش کننده'] || '---') : '---',
-            txTotal: latestTx ? Number(latestTx['جمع واریزی'] || 0).toLocaleString('fa-IR') : '---',
-            txFish: latestTx ? (latestTx['شماره فیش'] || '---') : '---',
-            txDesc: latestTx && latestTx['توضیحات'] ? latestTx['توضیحات'] : '---'
-        };
-        try {
-            localStorage.setItem('sandogh_welcome_statement', JSON.stringify(data));
-        } catch(e) {}
+        name: member.firstName || '---',
+        accountNumber: member.accountNumber || '---',
+        phone: member.phone1 || '---',
+        lastDate: latestTx ? (latestTx['تاریخ تراکنش'] || '---') : '---',
+        prevBalance: previousTx ? Number(previousTx['موجودی'] || 0).toLocaleString('fa-IR') : '---',
+        salary: latestTx ? Number(latestTx['مقرری ماهانه'] || 0).toLocaleString('fa-IR') : '---',
+        txAmount: latestTx ? Number(latestTx['مبلغ تراکنش'] || 0).toLocaleString('fa-IR') : '---',
+        balance: latestTx ? Number(latestTx['موجودی'] || 0).toLocaleString('fa-IR') : '---',
+        savings: latestTx ? Number(latestTx['وضعیت پس انداز'] || 0).toLocaleString('fa-IR') : '---',
+        loanAmount: member.mabVam1 ? Number(member.mabVam1).toLocaleString('fa-IR') : '---',
+        loanDate: member.loanReceiveDate || '---',
+        totalInst: member.totalInstallments || '---',
+        instAmount: member.installmentAmount ? Number(member.installmentAmount).toLocaleString('fa-IR') : '---',
+        paidInst: latestTx ? (latestTx['تعداد قسط پرداخت شده'] || 0) : 0,
+        remainInst: latestTx ? (latestTx['تعداد قسط مانده'] || 0) : 0,
+        lastInstDate: member.lastInstallmentDate || '---',
+        loanBal: latestTx ? Number(latestTx['مانده وام'] || 0).toLocaleString('fa-IR') : '---',
+        // 🆕 فیلدهای جدید تراکنش (اصلاح‌شده)
+        txDate: latestTx ? (latestTx['تاریخ تراکنش'] || '---') : '---',
+        txTrader: latestTx ? (latestTx['نام تراکنش کننده'] || '---') : '---',
+        txTotal: latestTx ? Number(latestTx['جمع واریزی'] || 0).toLocaleString('fa-IR') : '---',
+        txFish: latestTx ? (latestTx['شماره فیش'] || '---') : '---',
+        txDesc: latestTx && latestTx['توضیحات'] ? latestTx['توضیحات'] : '---'
+    };
+    try {
+        localStorage.setItem('sandogh_welcome_statement', JSON.stringify(data));
+    } catch(e) {}
 
+    var overlay = document.getElementById('welcomeStatementOverlay');
+    var frame = document.getElementById('welcomeStatementFrame');
+    if (overlay && frame) {
+        frame.src = 'statement-modal.html?v=' + Date.now();
+        overlay.style.display = 'flex';
+    }
+}
+
+// 🆕 بستن مودال
+window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'welcomeStatementClosed') {
         var overlay = document.getElementById('welcomeStatementOverlay');
-        var frame = document.getElementById('welcomeStatementFrame');
-        if (overlay && frame) {
-            frame.src = 'statement-modal.html?v=' + Date.now();
-            overlay.style.display = 'flex';
+        if (overlay) overlay.style.display = 'none';
+    }
+});
+</script>
+       <script>
+// ============================================================
+// 🍂 اعمال خودکار افکت فصلی (نسخه نهایی و قطعی)
+// ============================================================
+(function() {
+    function applySeasonalEffectFinal() {
+        // تشخیص ماه شمسی
+        var now = new Date();
+        var parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { 
+            year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'Asia/Tehran'
+        }).formatToParts(now);
+        
+        var month = 0;
+        parts.forEach(function(p) {
+            if (p.type === 'month') month = parseInt(p.value, 10);
+        });
+        
+        console.log('📅 ماه شمسی:', month);
+        
+        // تعیین افکت
+        var effect = 'stars';
+        if (month >= 7 && month <= 9) effect = 'leaves';
+        else if (month >= 10 && month <= 12) effect = 'snow';
+        else if (month >= 1 && month <= 3) effect = 'rain';
+        else effect = 'stars';
+        
+        console.log('🍂 افکت فصلی:', effect);
+        
+        // ذخیره تنظیمات
+        var settings = {
+            rain: effect === 'rain',
+            snow: effect === 'snow',
+            stars: effect === 'stars',
+            leaves: effect === 'leaves'
+        };
+        
+        try {
+            localStorage.setItem('sandogh_effects_settings', JSON.stringify(settings));
+        } catch(e) {}
+        
+        if (window.EFFECTS) {
+            window.EFFECTS.rain = settings.rain;
+            window.EFFECTS.snow = settings.snow;
+            window.EFFECTS.stars = settings.stars;
+            window.EFFECTS.leaves = settings.leaves;
+        } else {
+            window.EFFECTS = settings;
+        }
+        
+        // حذف کانواس‌های قبلی
+        ['rainCanvas', 'snowCanvas', 'starsCanvas', 'autumnCanvas'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.remove();
+        });
+        
+        // اجرای افکت جدید
+        if (effect === 'leaves') {
+            if (typeof window.startAutumnLeaves === 'function') {
+                window.startAutumnLeaves();
+            } else {
+                console.warn('⚠️ startAutumnLeaves وجود ندارد.');
+            }
+        } else if (effect === 'snow') {
+            if (typeof window.startSnow === 'function') window.startSnow();
+        } else if (effect === 'rain') {
+            if (typeof window.startRain === 'function') window.startRain();
+        } else if (effect === 'stars') {
+            if (typeof window.startStars === 'function') window.startStars();
+        }
+        
+        // آپدیت دکمه‌های تنظیمات
+        if (typeof window.updateEffectButtons === 'function') {
+            setTimeout(window.updateEffectButtons, 500);
         }
     }
 
-    // 🆕 بستن مودال
-    window.addEventListener('message', function(event) {
-        if (event.data && event.data.type === 'welcomeStatementClosed') {
-            var overlay = document.getElementById('welcomeStatementOverlay');
-            if (overlay) overlay.style.display = 'none';
-        }
-    });
-    </script>
-
-    <script>
-    // ============================================================
-    // 🍂 اعمال خودکار افکت فصلی (نسخه نهایی و قطعی)
-    // ============================================================
-    (function() {
-        function applySeasonalEffectFinal() {
-            // تشخیص ماه شمسی
-            var now = new Date();
-            var parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { 
-                year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'Asia/Tehran'
-            }).formatToParts(now);
-            
-            var month = 0;
-            parts.forEach(function(p) {
-                if (p.type === 'month') month = parseInt(p.value, 10);
-            });
-            
-            console.log('📅 ماه شمسی:', month);
-            
-            // تعیین افکت
-            var effect = 'stars';
-            if (month >= 7 && month <= 9) effect = 'leaves';
-            else if (month >= 10 && month <= 12) effect = 'snow';
-            else if (month >= 1 && month <= 3) effect = 'rain';
-            else effect = 'stars';
-            
-            console.log('🍂 افکت فصلی:', effect);
-            
-            // ذخیره تنظیمات
-            var settings = {
-                rain: effect === 'rain',
-                snow: effect === 'snow',
-                stars: effect === 'stars',
-                leaves: effect === 'leaves'
-            };
-            
-            try {
-                localStorage.setItem('sandogh_effects_settings', JSON.stringify(settings));
-            } catch(e) {}
-            
-            if (window.EFFECTS) {
-                window.EFFECTS.rain = settings.rain;
-                window.EFFECTS.snow = settings.snow;
-                window.EFFECTS.stars = settings.stars;
-                window.EFFECTS.leaves = settings.leaves;
-            } else {
-                window.EFFECTS = settings;
-            }
-            
-            // حذف کانواس‌های قبلی
-            ['rainCanvas', 'snowCanvas', 'starsCanvas', 'autumnCanvas'].forEach(function(id) {
-                var el = document.getElementById(id);
-                if (el) el.remove();
-            });
-            
-            // اجرای افکت جدید
-            if (effect === 'leaves') {
-                if (typeof window.startAutumnLeaves === 'function') {
-                    window.startAutumnLeaves();
-                } else {
-                    console.warn('⚠️ startAutumnLeaves وجود ندارد.');
-                }
-            } else if (effect === 'snow') {
-                if (typeof window.startSnow === 'function') window.startSnow();
-            } else if (effect === 'rain') {
-                if (typeof window.startRain === 'function') window.startRain();
-            } else if (effect === 'stars') {
-                if (typeof window.startStars === 'function') window.startStars();
-            }
-            
-            // آپدیت دکمه‌های تنظیمات
-            if (typeof window.updateEffectButtons === 'function') {
-                setTimeout(window.updateEffectButtons, 500);
-            }
-        }
-
-        // اجرا بعد از لود کامل
-        if (document.readyState === 'complete') {
+    // اجرا بعد از لود کامل
+    if (document.readyState === 'complete') {
+        setTimeout(applySeasonalEffectFinal, 1000);
+    } else {
+        window.addEventListener('load', function() {
             setTimeout(applySeasonalEffectFinal, 1000);
-        } else {
-            window.addEventListener('load', function() {
-                setTimeout(applySeasonalEffectFinal, 1000);
-            });
-        }
-    })();
-    </script>
+        });
+    }
+})();
+</script>
 </body>
 </html>
