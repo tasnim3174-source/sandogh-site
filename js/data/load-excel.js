@@ -404,32 +404,33 @@ async function loadMainData() {
 // بارگذاری اطلاعات اصلی - نسخه 2
 // جلوگیری از بارگذاری تکراری + حفظ اطلاعات هر دو اکسل
 // ============================================================
+
+// ============================================================
+// بارگذاری اطلاعات اصلی - نسخه 3
+// جلوگیری از دانلود تکراری + پشتیبانی از بروزرسانی اجباری
+// ============================================================
 async function loadMainDataWithCache(forceRefresh = false) {
 
-    // بروزرسانی اجباری: حذف اطلاعات قبلی و دریافت تازه
+    // اگر بارگذاری عادی قبلاً شروع شده، همان Promise را استفاده کن
+    if (!forceRefresh && window.__mainDataLoadPromise) {
+        console.log('♻️ استفاده از بارگذاری موجود');
+        return window.__mainDataLoadPromise;
+    }
+
+    console.log(
+        forceRefresh
+            ? '🔄 بروزرسانی اجباری اطلاعات از گیت‌هاب...'
+            : '📥 شروع دریافت اطلاعات data.xlsx و data1.xlsx...'
+    );
+
     if (forceRefresh) {
-        console.log('🔄 بروزرسانی اجباری اطلاعات از گیت‌هاب...');
-
         try {
-            window.__mainDataLoadPromise = null;
-
             sessionStorage.removeItem('sandogh_data_v2');
             sessionStorage.removeItem('sandogh_data_time_v2');
-
             localStorage.removeItem('sandogh_data_v2');
             localStorage.removeItem('sandogh_data_time_v2');
         } catch (e) {}
-
-        return await loadMainData();
     }
-
-    // اگر بارگذاری قبلاً شروع شده، همان نتیجه را استفاده کن
-    if (window.__mainDataLoadPromise) {
-        console.log('♻️ استفاده از اطلاعات بارگذاری‌شده قبلی');
-        return await window.__mainDataLoadPromise;
-    }
-
-    console.log('📥 شروع دریافت اطلاعات data.xlsx و data1.xlsx...');
 
     var promise = loadMainData();
 
@@ -460,6 +461,7 @@ async function loadMainDataWithCache(forceRefresh = false) {
         throw e;
     }
 }
+
 // ============================================================
 // بارگذاری از Apps Script (fallback)
 // ============================================================
