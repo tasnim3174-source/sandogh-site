@@ -30,20 +30,31 @@ function clearUsersCache() {
 // خواندن فایل اکسل از گیت‌هاب
 // ============================================================
 async function parseOneExcelFile(url) {
+       const fileLabel = url === DATA_URL ? 'data.xlsx' : 'data1.xlsx';
+    const totalStart = performance.now();
+    let stepStart = totalStart;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
 
     try {
         const finalUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
         const response = await fetch(finalUrl, { cache: 'no-cache', signal: controller.signal });
+               console.log('⏱️ ' + fileLabel + ' - دانلود اولیه:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
+        stepStart = performance.now();
         clearTimeout(timeout);
         if (!response.ok) throw new Error('خطای سرور: ' + response.status);
 
         const arrayBuffer = await response.arrayBuffer();
+               console.log('⏱️ ' + fileLabel + ' - دریافت حجم فایل:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
+        stepStart = performance.now();
         const wb = XLSX.read(arrayBuffer, { type: 'array' });
         const sh = wb.Sheets[wb.SheetNames[0]];
+               console.log('⏱️ ' + fileLabel + ' - پردازش اکسل:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
+        stepStart = performance.now();
         const rows = XLSX.utils.sheet_to_json(sh, { defval: '', raw: false });
-
+        console.log('⏱️ ' + fileLabel + ' - تبدیل ردیف‌ها:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
+        console.log('📊 ' + fileLabel + ' - تعداد ردیف‌ها:', rows.length);
+        stepStart = performance.now();
         if (!rows.length) return { members: [], transactions: [], users: [] };
 
         const headers = Object.keys(rows[0]);
@@ -252,7 +263,8 @@ async function parseOneExcelFile(url) {
         if (url === DATA_URL) {
             usersArr.push({ id: 999, username: 'admin', password: 'admin123', role: 'admin', memberId: null });
         }
-
+        console.log('⏱️ ' + fileLabel + ' - پردازش نهایی:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
+        console.log('⏱️ ' + fileLabel + ' - کل زمان:', ((performance.now() - totalStart) / 1000).toFixed(2), 'ثانیه');
         return { members: membersArr, transactions: txs, users: usersArr };
 
     } catch (error) {
