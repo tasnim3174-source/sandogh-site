@@ -27,13 +27,16 @@ function clearUsersCache() {
 }
 
 
+
 // ============================================================
-// خواندن فایل اکسل از گیت‌هاب
-// نسخه: زمان‌سنجی دقیق مراحل بدون تغییر منطق داده‌ها
+// خواندن فایل از گیت‌هاب
+// نسخه: JSON GZIP برای data + XLSX برای data1
+// حفظ کامل منطق قبلی اطلاعات و محاسبات
 // ============================================================
 async function parseOneExcelFile(url) {
     const totalStart = performance.now();
-    const fileLabel = url === DATA_URL ? 'data.xlsx' : 'data1.xlsx';
+    const isMainData = url === DATA_URL;
+    const fileLabel = isMainData ? 'data.json.gz' : 'data1.xlsx';
 
     console.log('⏱️ شروع دریافت:', fileLabel);
 
@@ -42,11 +45,17 @@ async function parseOneExcelFile(url) {
 
     try {
         // ----------------------------------------------------
-        // 1. دریافت فایل از گیت‌هاب
+        // 1. انتخاب آدرس فایل
         // ----------------------------------------------------
+        const sourceUrl = isMainData
+            ? 'https://raw.githubusercontent.com/tasnim3174-source/sandogh-site/main/data.json.gz'
+            : url;
+
         const fetchStart = performance.now();
 
-        const finalUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+        const finalUrl = sourceUrl +
+            (sourceUrl.includes('?') ? '&' : '?') +
+            '_t=' + Date.now();
 
         const response = await fetch(finalUrl, {
             cache: 'no-cache',
@@ -58,8 +67,6 @@ async function parseOneExcelFile(url) {
             ((performance.now() - fetchStart) / 1000).toFixed(2),
             'ثانیه'
         );
-
-        clearTimeout(timeout);
 
         if (!response.ok) {
             throw new Error('خطای سرور: ' + response.status);
@@ -81,35 +88,69 @@ async function parseOneExcelFile(url) {
             'KB'
         );
 
-        // ----------------------------------------------------
-        // 3. پردازش فایل XLSX
-        // ----------------------------------------------------
-        const xlsxStart = performance.now();
-
-        const wb = XLSX.read(arrayBuffer, { type: 'array' });
-        const sh = wb.Sheets[wb.SheetNames[0]];
-
-        console.log(
-            '⏱️ ' + fileLabel + ' - پردازش XLSX:',
-            ((performance.now() - xlsxStart) / 1000).toFixed(2),
-            'ثانیه'
-        );
+        clearTimeout(timeout);
 
         // ----------------------------------------------------
-        // 4. تبدیل اطلاعات اکسل به ردیف‌های جاوااسکریپت
+        // 3. خواندن فایل JSON GZIP یا XLSX
         // ----------------------------------------------------
         const jsonStart = performance.now();
+        let rows = [];
 
-        const rows = XLSX.utils.sheet_to_json(sh, {
-            defval: '',
-            raw: false
-        });
+        if (isMainData) {
+
+            if (typeof DecompressionStream === 'undefined') {
+                throw new Error('مرورگر از بازکردن فایل GZIP پشتیبانی نمی‌کند');
+            }
+
+            const decompressedStream = new Blob([arrayBuffer])
+                .stream()
+                .pipeThrough(new DecompressionStream('gzip'));
+
+            const jsonText = await new Response(decompressedStream).text();
+
+            const jsonData = JSON.parse(jsonText);
+
+            if (!jsonData || !Array.isArray(jsonData.Sheet1)) {
+                throw new Error('ساختار فایل JSON معتبر نیست یا Sheet1 وجود ندارد');
+            }
+
+            rows = jsonData.Sheet1;
+
+            console.log(
+                '⏱️ ' + fileLabel + ' - بازکردن JSON GZIP:',
+                ((performance.now() - jsonStart) / 1000).toFixed(2),
+                'ثانیه'
+            );
+
+        } else {
+
+            const xlsxStart = performance.now();
+
+            const wb = XLSX.read(arrayBuffer, { type: 'array' });
+            const sh = wb.Sheets[wb.SheetNames[0]];
+
+            console.log(
+                '⏱️ ' + fileLabel + ' - پردازش XLSX:',
+                ((performance.now() - xlsxStart) / 1000).toFixed(2),
+                'ثانیه'
+            );
+
+            const convertStart = performance.now();
+
+            rows = XLSX.utils.sheet_to_json(sh, {
+                defval: '',
+                raw: false
+            });
+
+            console.log(
+                '⏱️ ' + fileLabel + ' - تبدیل ردیف‌ها:',
+                ((performance.now() - convertStart) / 1000).toFixed(2),
+                'ثانیه'
+            );
+        }
 
         console.log(
-            '⏱️ ' + fileLabel + ' - تبدیل ردیف‌ها:',
-            ((performance.now() - jsonStart) / 1000).toFixed(2),
-            'ثانیه',
-            '| تعداد ردیف:',
+            '📊 ' + fileLabel + ' - تعداد ردیف:',
             rows.length
         );
 
@@ -119,11 +160,11 @@ async function parseOneExcelFile(url) {
         }
 
         // ----------------------------------------------------
-        // 5. تشخیص ستون‌ها
+        // 4. تشخیص ستون‌ها
         // ----------------------------------------------------
         const headers = Object.keys(rows[0]);
 
-        if (url === DATA_URL && rows.length > 0) {
+        if (isMainData && rows.length > 0) {
             const firstRow = rows[0];
 
             const supportPhone = findCol(['telepon', 'تلفن', 'شماره تماس'], headers);
@@ -206,9 +247,9 @@ async function parseOneExcelFile(url) {
         };
 
         // ----------------------------------------------------
-        // 6. تعداد افراد در نوبت وام
+        // 5. تعداد افراد در نوبت وام
         // ----------------------------------------------------
-        if (url === DATA_URL) {
+        if (isMainData) {
             let waitingLoanCount = 0;
 
             if (rows.length > 0 && colMap.waitingLoan) {
@@ -219,7 +260,7 @@ async function parseOneExcelFile(url) {
         }
 
         // ----------------------------------------------------
-        // 7. ساخت تراکنش‌ها و پیدا کردن آخرین تراکنش هر عضو
+        // 6. ساخت تراکنش‌ها و پیدا کردن آخرین تراکنش هر عضو
         // ----------------------------------------------------
         const buildTransactionsStart = performance.now();
 
@@ -285,7 +326,7 @@ async function parseOneExcelFile(url) {
         );
 
         // ----------------------------------------------------
-        // 8. ساخت اطلاعات اعضا از آخرین تراکنش هر حساب
+        // 7. ساخت اطلاعات اعضا از آخرین تراکنش هر حساب
         // ----------------------------------------------------
         const buildMembersStart = performance.now();
 
@@ -355,7 +396,7 @@ async function parseOneExcelFile(url) {
         );
 
         // ----------------------------------------------------
-        // 9. اتصال شناسه اعضا به تراکنش‌ها
+        // 8. اتصال شناسه اعضا به تراکنش‌ها
         // ----------------------------------------------------
         const linkStart = performance.now();
 
@@ -375,7 +416,7 @@ async function parseOneExcelFile(url) {
         );
 
         // ----------------------------------------------------
-        // 10. ساخت کاربران
+        // 9. ساخت کاربران
         // ----------------------------------------------------
         const usersStart = performance.now();
 
@@ -397,7 +438,7 @@ async function parseOneExcelFile(url) {
             };
         });
 
-        if (url === DATA_URL) {
+        if (isMainData) {
             usersArr.push({
                 id: 999,
                 username: 'admin',
@@ -414,7 +455,7 @@ async function parseOneExcelFile(url) {
         );
 
         // ----------------------------------------------------
-        // 11. گزارش نهایی
+        // 10. گزارش نهایی
         // ----------------------------------------------------
         console.log('📊 نتیجه ' + fileLabel + ':', {
             members: membersArr.length,
@@ -453,25 +494,43 @@ async function parseOneExcelFile(url) {
 async function loadFile1Smart() {
     try {
         const result = await parseOneExcelFile(DATA_URL_1);
+
         if (result && result.members && result.members.length > 0) {
             return { source: 'GitHub', data: result };
         }
+
     } catch (err) {
         console.warn('⚠️ گیت‌هاب ناموفق بود:', err.message);
     }
-    return { source: 'None', data: { members: [], transactions: [], users: [] } };
+
+    return {
+        source: 'None',
+        data: { members: [], transactions: [], users: [] }
+    };
 }
 
 // ============================================================
-// ادغام دو فایل اکسل
+// ادغام دو فایل
 // ============================================================
 async function loadMainData() {
     if (typeof XLSX === 'undefined') {
         await new Promise(resolve => {
-            const check = setInterval(() => { if (typeof XLSX !== 'undefined') { clearInterval(check); resolve(); } }, 200);
-            setTimeout(() => { clearInterval(check); resolve(); }, 5000);
+            const check = setInterval(() => {
+                if (typeof XLSX !== 'undefined') {
+                    clearInterval(check);
+                    resolve();
+                }
+            }, 200);
+
+            setTimeout(() => {
+                clearInterval(check);
+                resolve();
+            }, 5000);
         });
-        if (typeof XLSX === 'undefined') throw new Error('کتابخانه XLSX بارگذاری نشد');
+
+        if (typeof XLSX === 'undefined') {
+            throw new Error('کتابخانه XLSX بارگذاری نشد');
+        }
     }
 
     const [dataOld, dataNew] = await Promise.all([
@@ -479,6 +538,7 @@ async function loadMainData() {
             console.warn('⚠️ فایل data بارگذاری نشد:', err.message);
             return { members: [], transactions: [], users: [] };
         }),
+
         (async () => {
             const r = await loadFile1Smart();
             return r.data;
@@ -489,77 +549,148 @@ async function loadMainData() {
     ]);
 
     const membersMap = new Map();
-    dataOld.members.forEach(m => membersMap.set(m.accountNumber, {...m}));
+
+    dataOld.members.forEach(m => {
+        membersMap.set(m.accountNumber, {...m});
+    });
+
     dataNew.members.forEach(newMember => {
         const oldMember = membersMap.get(newMember.accountNumber);
+
         if (oldMember) {
             const merged = {...oldMember};
-            const financialFields = ['balance', 'savingsStatus', 'totalInstallments',
-                                   'paidInstallments', 'overdueInstallments',
-                                   'remainingInstallments', 'currentMonthBalance',
-                                   'loanBalance', 'loanReceivedAmount', 'monthlySalary',
-                                   'monthlySalaryApproved'];
+
+            const financialFields = [
+                'balance',
+                'savingsStatus',
+                'totalInstallments',
+                'paidInstallments',
+                'overdueInstallments',
+                'remainingInstallments',
+                'currentMonthBalance',
+                'loanBalance',
+                'loanReceivedAmount',
+                'monthlySalary',
+                'monthlySalaryApproved'
+            ];
+
             financialFields.forEach(field => {
-                if (newMember[field] !== undefined && newMember[field] !== null && newMember[field] !== '') {
+                if (
+                    newMember[field] !== undefined &&
+                    newMember[field] !== null &&
+                    newMember[field] !== ''
+                ) {
                     merged[field] = newMember[field];
                 }
             });
-            const textFields = ['phone1', 'phone2', 'openDate', 'datMiladi',
-                               'birthDateShamsi', 'loanRequestDate', 'loanReceiveDate',
-                               'lastInstallmentDate', 'loanNumber'];
+
+            const textFields = [
+                'phone1',
+                'phone2',
+                'openDate',
+                'datMiladi',
+                'birthDateShamsi',
+                'loanRequestDate',
+                'loanReceiveDate',
+                'lastInstallmentDate',
+                'loanNumber'
+            ];
+
             textFields.forEach(field => {
                 if (newMember[field] && String(newMember[field]).trim() !== '') {
                     merged[field] = newMember[field];
                 }
             });
+
             if (newMember.firstName && newMember.firstName.trim()) {
                 merged.firstName = newMember.firstName;
             }
+
             merged.isCouncil = newMember.isCouncil;
             merged.karbari = newMember.karbari;
             merged.ramz = newMember.ramz;
             merged.isLocked = newMember.isLocked;
             merged.active = newMember.active;
-            
-            // 🆕 فیلدهای پیامکی را هم ادغام کن
-            ['smsActive', 'smsOmomi', 'smsKod', 'smsSarparast', 'smsMoavaghe', 'smsMosabegheh', 'smsKhabarnameh', 'smsTavalod', 'smsMonasebat'].forEach(function(field) {
-                if (newMember[field] !== undefined) merged[field] = newMember[field];
+
+            // ادغام فیلدهای پیامکی
+            [
+                'smsActive',
+                'smsOmomi',
+                'smsKod',
+                'smsSarparast',
+                'smsMoavaghe',
+                'smsMosabegheh',
+                'smsKhabarnameh',
+                'smsTavalod',
+                'smsMonasebat'
+            ].forEach(function(field) {
+                if (newMember[field] !== undefined) {
+                    merged[field] = newMember[field];
+                }
             });
-            
+
             membersMap.set(newMember.accountNumber, merged);
+
         } else {
             membersMap.set(newMember.accountNumber, {...newMember});
         }
     });
 
     const combinedMembers = Array.from(membersMap.values());
-    combinedMembers.forEach((m, idx) => { m.id = idx + 1; });
+
+    combinedMembers.forEach((m, idx) => {
+        m.id = idx + 1;
+    });
 
     const accToIdMap = new Map();
-    combinedMembers.forEach(m => accToIdMap.set(m.accountNumber, m.id));
 
-    const allTransactions = [...dataOld.transactions, ...dataNew.transactions];
+    combinedMembers.forEach(m => {
+        accToIdMap.set(m.accountNumber, m.id);
+    });
+
+    const allTransactions = [
+        ...dataOld.transactions,
+        ...dataNew.transactions
+    ];
+
     const txMap = new Map();
+
     allTransactions.forEach(tx => {
         const key = tx._transactionId + '_' + tx['شماره حساب'];
         const accNum = tx['شماره حساب'];
+
         tx._memberId = accToIdMap.get(accNum) || tx._memberId;
+
         txMap.set(key, tx);
     });
+
     const combinedTransactions = Array.from(txMap.values());
 
     const usersMap = new Map();
-    dataOld.users.forEach(u => usersMap.set(u.username, u));
-    dataNew.users.forEach(u => usersMap.set(u.username, u));
+
+    dataOld.users.forEach(u => {
+        usersMap.set(u.username, u);
+    });
+
+    dataNew.users.forEach(u => {
+        usersMap.set(u.username, u);
+    });
+
     const combinedUsers = Array.from(usersMap.values());
 
     const finalUsers = [];
+
     combinedUsers.forEach(u => {
         const accNum = String(u.username).trim();
-        const member = combinedMembers.find(m => String(m.accountNumber) === accNum);
+
+        const member = combinedMembers.find(
+            m => String(m.accountNumber) === accNum
+        );
+
         if (!member) return;
 
         let password = String(member.ramz || '').trim();
+
         if (!password || password === '' || password === '0') {
             password = accNum;
         }
@@ -574,7 +705,13 @@ async function loadMainData() {
     });
 
     if (!finalUsers.find(u => u.username === 'admin')) {
-        finalUsers.push({ id: 999, username: 'admin', password: 'admin123', role: 'admin', memberId: null });
+        finalUsers.push({
+            id: 999,
+            username: 'admin',
+            password: 'admin123',
+            role: 'admin',
+            memberId: null
+        });
     }
 
     return {
@@ -584,19 +721,12 @@ async function loadMainData() {
     };
 }
 
-
-// ============================================================
-// بارگذاری اطلاعات اصلی - نسخه 2
-// جلوگیری از بارگذاری تکراری + حفظ اطلاعات هر دو اکسل
-// ============================================================
-
 // ============================================================
 // بارگذاری اطلاعات اصلی - نسخه 3
 // جلوگیری از دانلود تکراری + پشتیبانی از بروزرسانی اجباری
 // ============================================================
 async function loadMainDataWithCache(forceRefresh = false) {
 
-    // اگر بارگذاری عادی قبلاً شروع شده، همان Promise را استفاده کن
     if (!forceRefresh && window.__mainDataLoadPromise) {
         console.log('♻️ استفاده از بارگذاری موجود');
         return window.__mainDataLoadPromise;
@@ -605,7 +735,7 @@ async function loadMainDataWithCache(forceRefresh = false) {
     console.log(
         forceRefresh
             ? '🔄 بروزرسانی اجباری اطلاعات از گیت‌هاب...'
-            : '📥 شروع دریافت اطلاعات data.xlsx و data1.xlsx...'
+            : '📥 شروع دریافت اطلاعات data.json.gz و data1.xlsx...'
     );
 
     if (forceRefresh) {
@@ -629,7 +759,7 @@ async function loadMainDataWithCache(forceRefresh = false) {
         }
 
         console.log(
-            '✅ اطلاعات هر دو اکسل آماده شد. تعداد اعضا: ' +
+            '✅ اطلاعات هر دو فایل آماده شد. تعداد اعضا: ' +
             data.members.length
         );
 
@@ -652,8 +782,14 @@ async function loadMainDataWithCache(forceRefresh = false) {
 // ============================================================
 async function parseOneExcelFromAppsScript(url) {
     try {
-        const fullUrl = url + (url.includes('?') ? '&' : '?') + 'action=readExcel&_t=' + Date.now();
-        const response = await fetch(fullUrl, { cache: 'no-cache' });
+        const fullUrl = url +
+            (url.includes('?') ? '&' : '?') +
+            'action=readExcel&_t=' + Date.now();
+
+        const response = await fetch(fullUrl, {
+            cache: 'no-cache'
+        });
+
         const json = await response.json();
 
         if (json.error) {
@@ -662,9 +798,13 @@ async function parseOneExcelFromAppsScript(url) {
         }
 
         const rows = json.rows || [];
-        if (!rows.length) return { members: [], transactions: [], users: [] };
+
+        if (!rows.length) {
+            return { members: [], transactions: [], users: [] };
+        }
 
         const headers = Object.keys(rows[0]);
+
         const colMap = {
             accountNumber: findCol(['شماره حساب'], headers),
             name: findCol(['name', 'نام'], headers),
@@ -678,9 +818,12 @@ async function parseOneExcelFromAppsScript(url) {
         }
 
         const membersArr = [];
+
         rows.forEach((row, index) => {
             const accNum = String(row[colMap.accountNumber] || '').trim();
+
             if (!accNum) return;
+
             membersArr.push({
                 id: index + 1,
                 firstName: colMap.name ? String(row[colMap.name] || '').trim() : '',
@@ -690,10 +833,20 @@ async function parseOneExcelFromAppsScript(url) {
             });
         });
 
-        return { members: membersArr, transactions: [], users: [] };
+        return {
+            members: membersArr,
+            transactions: [],
+            users: []
+        };
+
     } catch (error) {
         console.warn('⚠️ خطای Apps Script:', error.message);
-        return { members: [], transactions: [], users: [] };
+
+        return {
+            members: [],
+            transactions: [],
+            users: []
+        };
     }
 }
 
