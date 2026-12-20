@@ -26,51 +26,121 @@ function clearUsersCache() {
     try { localStorage.removeItem('sandogh_users_cache'); } catch (e) {} 
 }
 
+
 // ============================================================
 // خواندن فایل اکسل از گیت‌هاب
+// نسخه: زمان‌سنجی دقیق مراحل بدون تغییر منطق داده‌ها
 // ============================================================
 async function parseOneExcelFile(url) {
-       const fileLabel = url === DATA_URL ? 'data.xlsx' : 'data1.xlsx';
     const totalStart = performance.now();
-    let stepStart = totalStart;
+    const fileLabel = url === DATA_URL ? 'data.xlsx' : 'data1.xlsx';
+
+    console.log('⏱️ شروع دریافت:', fileLabel);
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
 
     try {
+        // ----------------------------------------------------
+        // 1. دریافت فایل از گیت‌هاب
+        // ----------------------------------------------------
+        const fetchStart = performance.now();
+
         const finalUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
-        const response = await fetch(finalUrl, { cache: 'no-cache', signal: controller.signal });
-               console.log('⏱️ ' + fileLabel + ' - دانلود اولیه:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
-        stepStart = performance.now();
+
+        const response = await fetch(finalUrl, {
+            cache: 'no-cache',
+            signal: controller.signal
+        });
+
+        console.log(
+            '⏱️ ' + fileLabel + ' - دریافت پاسخ:',
+            ((performance.now() - fetchStart) / 1000).toFixed(2),
+            'ثانیه'
+        );
+
         clearTimeout(timeout);
-        if (!response.ok) throw new Error('خطای سرور: ' + response.status);
+
+        if (!response.ok) {
+            throw new Error('خطای سرور: ' + response.status);
+        }
+
+        // ----------------------------------------------------
+        // 2. دریافت محتوای فایل
+        // ----------------------------------------------------
+        const downloadStart = performance.now();
 
         const arrayBuffer = await response.arrayBuffer();
-               console.log('⏱️ ' + fileLabel + ' - دریافت حجم فایل:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
-        stepStart = performance.now();
+
+        console.log(
+            '⏱️ ' + fileLabel + ' - دانلود کامل:',
+            ((performance.now() - downloadStart) / 1000).toFixed(2),
+            'ثانیه',
+            '| حجم:',
+            Math.round(arrayBuffer.byteLength / 1024),
+            'KB'
+        );
+
+        // ----------------------------------------------------
+        // 3. پردازش فایل XLSX
+        // ----------------------------------------------------
+        const xlsxStart = performance.now();
+
         const wb = XLSX.read(arrayBuffer, { type: 'array' });
         const sh = wb.Sheets[wb.SheetNames[0]];
-               console.log('⏱️ ' + fileLabel + ' - پردازش اکسل:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
-        stepStart = performance.now();
-        const rows = XLSX.utils.sheet_to_json(sh, { defval: '', raw: false });
-        console.log('⏱️ ' + fileLabel + ' - تبدیل ردیف‌ها:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
-        console.log('📊 ' + fileLabel + ' - تعداد ردیف‌ها:', rows.length);
-        stepStart = performance.now();
-        if (!rows.length) return { members: [], transactions: [], users: [] };
 
+        console.log(
+            '⏱️ ' + fileLabel + ' - پردازش XLSX:',
+            ((performance.now() - xlsxStart) / 1000).toFixed(2),
+            'ثانیه'
+        );
+
+        // ----------------------------------------------------
+        // 4. تبدیل اطلاعات اکسل به ردیف‌های جاوااسکریپت
+        // ----------------------------------------------------
+        const jsonStart = performance.now();
+
+        const rows = XLSX.utils.sheet_to_json(sh, {
+            defval: '',
+            raw: false
+        });
+
+        console.log(
+            '⏱️ ' + fileLabel + ' - تبدیل ردیف‌ها:',
+            ((performance.now() - jsonStart) / 1000).toFixed(2),
+            'ثانیه',
+            '| تعداد ردیف:',
+            rows.length
+        );
+
+        if (!rows.length) {
+            console.log('⚠️ فایل خالی است:', fileLabel);
+            return { members: [], transactions: [], users: [] };
+        }
+
+        // ----------------------------------------------------
+        // 5. تشخیص ستون‌ها
+        // ----------------------------------------------------
         const headers = Object.keys(rows[0]);
-        
+
         if (url === DATA_URL && rows.length > 0) {
             const firstRow = rows[0];
+
             const supportPhone = findCol(['telepon', 'تلفن', 'شماره تماس'], headers);
             if (supportPhone) SUPPORT_INFO.phone = String(firstRow[supportPhone] || '').trim();
+
             const supportAccount = findCol(['shomareh hasab', 'شماره حساب صندوق', 'شماره حساب'], headers);
             if (supportAccount) SUPPORT_INFO.accountNumber = String(firstRow[supportAccount] || '').trim();
+
             const supportCard = findCol(['shomareh kart', 'شماره کارت صندوق', 'شماره کارت', 'card'], headers);
             if (supportCard) SUPPORT_INFO.cardNumber = String(firstRow[supportCard] || '').trim();
+
             const supportSheba = findCol(['adress', 'شماره شبا صندوق', 'شماره شبا', 'sheba', 'شبا'], headers);
             if (supportSheba) SUPPORT_INFO.shebaNumber = String(firstRow[supportSheba] || '').trim();
+
             const supportWebsite = findCol(['web site', 'وب سایت', 'website', 'سایت'], headers);
             if (supportWebsite) SUPPORT_INFO.websiteAddress = String(firstRow[supportWebsite] || '').trim();
+
             const systemMessage = findCol(['پیام سیستم', 'system message', 'message', 'پیام'], headers);
             if (systemMessage) SYSTEM_MESSAGE = String(firstRow[systemMessage] || '').trim();
         }
@@ -135,13 +205,23 @@ async function parseOneExcelFile(url) {
             smsActive: findCol(['پیامک واریز', 'smsActive'], headers)
         };
 
+        // ----------------------------------------------------
+        // 6. تعداد افراد در نوبت وام
+        // ----------------------------------------------------
         if (url === DATA_URL) {
             let waitingLoanCount = 0;
+
             if (rows.length > 0 && colMap.waitingLoan) {
                 waitingLoanCount = parseInt(rows[0][colMap.waitingLoan]) || 0;
             }
+
             window.WAITING_LOAN_COUNT = waitingLoanCount;
         }
+
+        // ----------------------------------------------------
+        // 7. ساخت تراکنش‌ها و پیدا کردن آخرین تراکنش هر عضو
+        // ----------------------------------------------------
+        const buildTransactionsStart = performance.now();
 
         const membersMap = new Map();
         const txs = [];
@@ -182,18 +262,37 @@ async function parseOneExcelFile(url) {
                 smsTavalod: colMap.kodTavalod ? parseBool(row[colMap.kodTavalod]) : false,
                 smsMonasebat: colMap.kodMonasebat ? parseBool(row[colMap.kodMonasebat]) : false
             };
+
             txs.push(tx);
 
             const existingLatest = latestTxByAcc.get(accNum);
+
             if (!existingLatest || txIdNum > existingLatest.idNum) {
-                latestTxByAcc.set(accNum, { idNum: txIdNum, tx: tx, row: row });
+                latestTxByAcc.set(accNum, {
+                    idNum: txIdNum,
+                    tx: tx,
+                    row: row
+                });
             }
         });
+
+        console.log(
+            '⏱️ ' + fileLabel + ' - ساخت تراکنش‌ها:',
+            ((performance.now() - buildTransactionsStart) / 1000).toFixed(2),
+            'ثانیه',
+            '| تعداد تراکنش:',
+            txs.length
+        );
+
+        // ----------------------------------------------------
+        // 8. ساخت اطلاعات اعضا از آخرین تراکنش هر حساب
+        // ----------------------------------------------------
+        const buildMembersStart = performance.now();
 
         latestTxByAcc.forEach((data, accNum) => {
             const row = data.row;
             const memberId = membersMap.size + 1;
-            
+
             const isCouncil = colMap.kodOverdue ? parseBool(row[colMap.kodOverdue]) : false;
             const karbari = colMap.karbari ? String(row[colMap.karbari] || '').trim() : '';
             const ramz = colMap.ramz ? String(row[colMap.ramz] || '').trim() : '';
@@ -247,29 +346,103 @@ async function parseOneExcelFile(url) {
             });
         });
 
+        console.log(
+            '⏱️ ' + fileLabel + ' - ساخت اعضا:',
+            ((performance.now() - buildMembersStart) / 1000).toFixed(2),
+            'ثانیه',
+            '| تعداد اعضا:',
+            membersMap.size
+        );
+
+        // ----------------------------------------------------
+        // 9. اتصال شناسه اعضا به تراکنش‌ها
+        // ----------------------------------------------------
+        const linkStart = performance.now();
+
         const membersArr = Array.from(membersMap.values());
-        
+
         const accToIdMap = new Map();
         membersArr.forEach(m => accToIdMap.set(m.accountNumber, m.id));
+
         txs.forEach(tx => {
             tx._memberId = accToIdMap.get(tx['شماره حساب']) || 0;
         });
 
+        console.log(
+            '⏱️ ' + fileLabel + ' - اتصال شناسه‌ها:',
+            ((performance.now() - linkStart) / 1000).toFixed(2),
+            'ثانیه'
+        );
+
+        // ----------------------------------------------------
+        // 10. ساخت کاربران
+        // ----------------------------------------------------
+        const usersStart = performance.now();
+
         const usersArr = membersArr.map(m => {
-            const username = (m.karbari && m.karbari.trim() !== '') ? m.karbari.trim() : m.accountNumber;
-            const password = (m.ramz && m.ramz.trim() !== '') ? m.ramz.trim() : m.accountNumber;
-            return { id: m.id, username, password, role: m.isCouncil ? 'council' : 'member', memberId: username };
+            const username = (m.karbari && m.karbari.trim() !== '')
+                ? m.karbari.trim()
+                : m.accountNumber;
+
+            const password = (m.ramz && m.ramz.trim() !== '')
+                ? m.ramz.trim()
+                : m.accountNumber;
+
+            return {
+                id: m.id,
+                username,
+                password,
+                role: m.isCouncil ? 'council' : 'member',
+                memberId: username
+            };
         });
+
         if (url === DATA_URL) {
-            usersArr.push({ id: 999, username: 'admin', password: 'admin123', role: 'admin', memberId: null });
+            usersArr.push({
+                id: 999,
+                username: 'admin',
+                password: 'admin123',
+                role: 'admin',
+                memberId: null
+            });
         }
-        console.log('⏱️ ' + fileLabel + ' - پردازش نهایی:', ((performance.now() - stepStart) / 1000).toFixed(2), 'ثانیه');
-        console.log('⏱️ ' + fileLabel + ' - کل زمان:', ((performance.now() - totalStart) / 1000).toFixed(2), 'ثانیه');
-        return { members: membersArr, transactions: txs, users: usersArr };
+
+        console.log(
+            '⏱️ ' + fileLabel + ' - ساخت کاربران:',
+            ((performance.now() - usersStart) / 1000).toFixed(2),
+            'ثانیه'
+        );
+
+        // ----------------------------------------------------
+        // 11. گزارش نهایی
+        // ----------------------------------------------------
+        console.log('📊 نتیجه ' + fileLabel + ':', {
+            members: membersArr.length,
+            transactions: txs.length,
+            users: usersArr.length
+        });
+
+        console.log(
+            '⏱️ ' + fileLabel + ' - کل زمان:',
+            ((performance.now() - totalStart) / 1000).toFixed(2),
+            'ثانیه'
+        );
+
+        return {
+            members: membersArr,
+            transactions: txs,
+            users: usersArr
+        };
 
     } catch (error) {
         clearTimeout(timeout);
-        if (error.name === 'AbortError') throw new Error('زمان بارگذاری به پایان رسید: ' + url);
+
+        console.error('❌ خطا در خواندن ' + fileLabel + ':', error);
+
+        if (error.name === 'AbortError') {
+            throw new Error('زمان بارگذاری به پایان رسید: ' + url);
+        }
+
         throw error;
     }
 }
