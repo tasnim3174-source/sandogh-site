@@ -33,7 +33,7 @@ var EMAIL_API = ADMIN_URL;
 var RW_API = ADMIN_URL;
 
 // ===== آدرس‌های داده =====
-const DATA_URL = 'https://raw.githubusercontent.com/tasnim3174-source/sandogh-site/main/data.xlsx';
+const DATA_URL = 'https://raw.githubusercontent.com/tasnim3174-source/sandogh-site/main/data.json.gz';
 const DATA_URL_1 = 'https://raw.githubusercontent.com/tasnim3174-source/sandogh-site/main/data1.xlsx';
 const APK_DOWNLOAD_URL = 'https://raw.githubusercontent.com/tasnim3174-source/sandogh-site/main/app.apk';
 
