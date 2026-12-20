@@ -868,186 +868,312 @@
         if (lp) lp.style.display = '';
         alert('❌ ' + message);
     }
-    function ldrFinish() {
-        ldrDone = true;
-        clearInterval(ldrSecT);
-        ldrRender();
-        
-        var res = loginResult;
-        currentUser = res.user;
-       try {
-    localStorage.setItem('currentUser', JSON.stringify(currentUser));
-    console.log('✅ currentUser ذخیره شد');
-} catch(e) {
-    console.warn('⚠️ خطا در ذخیره currentUser:', e);
-}
-        var tempMember = {
-            id: currentUser.id || currentUser.accountNumber || currentUser.username,
-            firstName: currentUser.firstName || 'کاربر',
-            accountNumber: currentUser.accountNumber || currentUser.username,
-            phone1: currentUser.phone || currentUser.phone1 || '',
-            phone2: currentUser.phone2 || '',
-            heh1: currentUser.heh1 || '',
-            heh2: currentUser.heh2 || '',
-            isCouncil: currentUser.isCouncil === true || currentUser.role === 'council' || currentUser.role === 'admin',
-            isHead: currentUser.isHead === true,
-            balance: 0, loanBalance: 0, savingsStatus: 0,
-            paidInstallments: 0, overdueInstallments: 0, remainingInstallments: 0, monthlySalary: 0,
-            active: true, _isTemp: true
-        };
-        
-        members = [tempMember];
-        transactions = [];
-        users = res.data.users || [];
-        
-        if (!currentUser.memberId) currentUser.memberId = tempMember.id;
-        
-        transactionsByMember = new Map();
-        memberScores = {};
-        memberScores[tempMember.id] = { score: 0, tier: 'برنزی', points: 0 };
-        
-        window.__dataReady = false;
-        window.__bgProcessing = true;
-        
-        saveRememberMe(res.username, res.password);
-        
-        setTimeout(function() {
-            var __waitAttempts = 0;
-            var __maxWait = 400;
-            
-            console.log('⏳ شروع لود data.xlsx...');
-            
-            if (typeof loadMainDataWithCache === 'function') {
-                loadMainDataWithCache(false).then(function(fullData) {
-                    console.log('✅ data.xlsx لود شد');
-                    
-                    if (fullData.members && fullData.members.length > 0) {
-                        members = fullData.members;
-                        window.__fullMembers = members;
+    
+function ldrFinish() {
+    ldrDone = true;
+    clearInterval(ldrSecT);
+    ldrRender();
+
+    var res = loginResult;
+
+    if (!res || !res.success || !res.user) {
+        console.error('❌ اطلاعات ورود معتبر نیست');
+        return;
+    }
+
+    currentUser = res.user;
+
+    try {
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
+        console.log('✅ currentUser ذخیره شد');
+    } catch (e) {
+        console.warn('⚠️ خطا در ذخیره currentUser:', e);
+    }
+
+    // ============================================================
+    // ساخت اطلاعات موقت تا زمان آماده شدن اطلاعات اصلی
+    // ============================================================
+    var tempMember = {
+        id: currentUser.id || currentUser.accountNumber || currentUser.username,
+        firstName: currentUser.firstName || 'کاربر',
+        accountNumber: currentUser.accountNumber || currentUser.username,
+        phone1: currentUser.phone || currentUser.phone1 || '',
+        phone2: currentUser.phone2 || '',
+        heh1: currentUser.heh1 || '',
+        heh2: currentUser.heh2 || '',
+        isCouncil: currentUser.isCouncil === true ||
+                   currentUser.role === 'council' ||
+                   currentUser.role === 'admin',
+        isHead: currentUser.isHead === true,
+        balance: 0,
+        loanBalance: 0,
+        savingsStatus: 0,
+        paidInstallments: 0,
+        overdueInstallments: 0,
+        remainingInstallments: 0,
+        monthlySalary: 0,
+        active: true,
+        _isTemp: true
+    };
+
+    members = [tempMember];
+    transactions = [];
+    users = res.data && res.data.users ? res.data.users : [];
+
+    if (!currentUser.memberId) {
+        currentUser.memberId = tempMember.id;
+    }
+
+    transactionsByMember = new Map();
+    memberScores = {};
+    memberScores[tempMember.id] = {
+        score: 0,
+        tier: 'برنزی',
+        points: 0
+    };
+
+    saveRememberMe(res.username, res.password);
+
+    // ============================================================
+    // دریافت همان Promise که در login.js شروع شده است
+    // ============================================================
+    setTimeout(function() {
+
+        console.log('⏳ انتظار برای آماده شدن اطلاعات اصلی...');
+
+        var dataPromise = window.__mainDataLoadPromise;
+
+        if (!dataPromise) {
+            if (typeof startBackgroundDataLoad === 'function') {
+                dataPromise = startBackgroundDataLoad();
+            } else {
+                dataPromise = Promise.reject(
+                    new Error('تابع بارگذاری اطلاعات اصلی پیدا نشد')
+                );
+            }
+        }
+
+        Promise.resolve(dataPromise).then(function(fullData) {
+
+            if (!fullData || !Array.isArray(fullData.members)) {
+                throw new Error('اطلاعات اعضا معتبر نیست');
+            }
+
+            // ========================================================
+            // جایگزینی اطلاعات موقت با اطلاعات اصلی
+            // ========================================================
+            members = fullData.members;
+            transactions = Array.isArray(fullData.transactions)
+                ? fullData.transactions
+                : [];
+
+            users = Array.isArray(fullData.users)
+                ? fullData.users
+                : [];
+
+            window.__fullMembers = members;
+            window.__fullTransactions = transactions;
+            window.__fullUsers = users;
+
+            console.log('✅ اطلاعات اصلی دریافت شد');
+            console.log('👥 تعداد اعضا:', members.length);
+            console.log('💳 تعداد تراکنش‌ها:', transactions.length);
+
+            // ========================================================
+            // پیدا کردن عضو واقعی کاربر
+            // ========================================================
+            var realMember = members.find(function(m) {
+                return (
+                    String(m.accountNumber) === String(currentUser.accountNumber) ||
+                    String(m.accountNumber) === String(currentUser.username) ||
+                    String(m.id) === String(currentUser.id) ||
+                    String(m.username) === String(currentUser.username)
+                );
+            });
+
+            if (realMember) {
+                currentUser.memberId = realMember.id;
+                console.log('✅ عضو واقعی کاربر پیدا شد:', realMember.id);
+            } else {
+                console.warn('⚠️ عضو متناظر با حساب کاربر پیدا نشد');
+            }
+
+            // ========================================================
+            // دسته‌بندی تراکنش‌ها بر اساس عضو
+            // ========================================================
+            transactionsByMember = new Map();
+
+            transactions.forEach(function(t) {
+                var id = String(t._memberId || '');
+
+                if (!transactionsByMember.has(id)) {
+                    transactionsByMember.set(id, []);
+                }
+
+                transactionsByMember.get(id).push(t);
+            });
+
+            // ========================================================
+            // محاسبه امتیاز اعضا
+            // ========================================================
+            memberScores = {};
+
+            if (typeof calculateMemberScore === 'function') {
+                members.forEach(function(m) {
+                    try {
+                        memberScores[m.id] = calculateMemberScore(m);
+                    } catch (e) {
+                        console.warn('خطا در محاسبه امتیاز عضو:', m.id, e);
+                        memberScores[m.id] = 0;
                     }
-                    if (fullData.transactions && fullData.transactions.length > 0) {
-                        transactions = fullData.transactions;
-                        window.__fullTransactions = transactions;
-                    }
-                    if (fullData.users && fullData.users.length > 0) {
-                        users = fullData.users;
-                        window.__fullUsers = users;
-                    }
-                    
-                    var realMember = members.find(function(m) {
-                        return String(m.accountNumber) === String(currentUser.accountNumber) ||
-                               String(m.accountNumber) === String(currentUser.username);
-                    });
-                    if (realMember) currentUser.memberId = realMember.id;
-                    
-                    transactionsByMember = new Map();
-                    if (transactions && transactions.length > 0) {
-                        transactions.forEach(function(t) {
-                            var id = String(t._memberId);
-                            if (!transactionsByMember.has(id)) transactionsByMember.set(id, []);
-                            transactionsByMember.get(id).push(t);
-                        });
-                    }
-                    
-                    if (members && members.length > 0 && typeof calculateMemberScore === 'function') {
-                        members.forEach(function(m) {
-                            try { memberScores[m.id] = calculateMemberScore(m); }
-                            catch(e) { memberScores[m.id] = 0; }
-                        });
-                    }
-                    
-                    try { if (typeof loadCoins === 'function') loadCoins(); } catch(e) {}
-                    try { if (typeof loadNotifications === 'function') loadNotifications(); } catch(e) {}
-                    
-                    if (typeof renderPage === 'function') renderPage('menu');
-                    
-                    window.__dataReady = true;
-                    window.__bgProcessing = false;
-                    console.log('🎉 همه داده‌ها آماده است');
-                }).catch(function(err) {
-                    console.error('❌ خطا:', err);
-                    window.__bgProcessing = false;
                 });
             }
-            
-            var __waitInterval = setInterval(function() {
-                __waitAttempts++;
-                
-                var isReallyReady = (members && members.length > 10) || 
-                                    (window.__fullMembers && window.__fullMembers.length > 10);
-                
-                if (!isReallyReady && __waitAttempts < __maxWait) {
-                    return;
+
+            // ========================================================
+            // بارگذاری سکه‌ها و اعلان‌ها
+            // ========================================================
+            try {
+                if (typeof loadCoins === 'function') {
+                    loadCoins();
                 }
-                
-                clearInterval(__waitInterval);
-                
-                var __nl = document.getElementById('newLoader');
-                if (__nl) __nl.classList.add('away');
-                var __ok = document.getElementById('loaderOk');
-                if (__ok) __ok.classList.remove('show');
-                
-                var __currentMember = null;
-                if (currentUser) {
-                    __currentMember = members.find(function(m) {
-                        return String(m.accountNumber) === String(currentUser.accountNumber) ||
-                               String(m.id) === String(currentUser.memberId);
-                    });
+            } catch (e) {
+                console.warn('خطا در بارگذاری سکه‌ها:', e);
+            }
+
+            try {
+                if (typeof loadNotifications === 'function') {
+                    loadNotifications();
                 }
-                
-                var __familyMembers = [];
-                if (__currentMember && __currentMember.heh1) {
-                    __familyMembers = members.filter(function(m) {
-                        return String(m.heh1) === String(__currentMember.heh1);
-                    });
+            } catch (e) {
+                console.warn('خطا در بارگذاری اعلان‌ها:', e);
+            }
+
+            // ========================================================
+            // پیدا کردن عضو فعلی و اعضای خانواده
+            // ========================================================
+            var currentMember = members.find(function(m) {
+                return (
+                    String(m.accountNumber) === String(currentUser.accountNumber) ||
+                    String(m.accountNumber) === String(currentUser.username) ||
+                    String(m.id) === String(currentUser.memberId)
+                );
+            });
+
+            var familyMembers = [];
+
+            if (currentMember && currentMember.heh1) {
+                familyMembers = members.filter(function(m) {
+                    return String(m.heh1) === String(currentMember.heh1);
+                });
+            }
+
+            // ========================================================
+            // نمایش انتخاب خانواده یا منوی اصلی
+            // ========================================================
+            var isHead = currentMember &&
+                         String(currentMember.heh2) === '01';
+
+            var hasFamilySelect =
+                typeof showFamilySelectScreen === 'function';
+
+            if (isHead && familyMembers.length > 1 && hasFamilySelect) {
+
+                var nav = document.getElementById('bottomNavDirect');
+
+                if (nav) {
+                    nav.style.display = 'none';
                 }
-                
-                if (members.length <= 10 && window.__fullMembers && window.__fullMembers.length > 10) {
-                    members = window.__fullMembers;
-                    if (window.__fullTransactions) transactions = window.__fullTransactions;
-                    if (window.__fullUsers) users = window.__fullUsers;
-                    
-                    if (currentUser) {
-                        __currentMember = members.find(function(m) {
-                            return String(m.accountNumber) === String(currentUser.accountNumber) ||
-                                   String(m.id) === String(currentUser.memberId);
-                        });
-                    }
-                    __familyMembers = [];
-                    if (__currentMember && __currentMember.heh1) {
-                        __familyMembers = members.filter(function(m) {
-                            return String(m.heh1) === String(__currentMember.heh1);
-                        });
-                    }
+
+                showFamilySelectScreen();
+
+            } else {
+
+                var appContainer = document.getElementById('appContainer');
+
+                if (appContainer) {
+                    appContainer.innerHTML =
+                        '<div class="app-page">' +
+                        '<div id="contentArea"></div>' +
+                        '</div>';
                 }
-                
-                var __isHead = __currentMember && String(__currentMember.heh2) === '01';
-                var __hasFamilySelect = (typeof showFamilySelectScreen === 'function');
-                
-                if (__isHead && __familyMembers.length > 1 && __hasFamilySelect) {
-                    var __nav1 = document.getElementById('bottomNavDirect');
-                    if (__nav1) __nav1.style.display = 'none';
-                    showFamilySelectScreen();
-                } else {
-                    const appContainer = document.getElementById('appContainer');
-                    if (appContainer) appContainer.innerHTML = '<div class="app-page"><div id="contentArea"></div></div>';
-                    if (typeof renderPage === 'function') renderPage('menu');
+
+                if (typeof renderPage === 'function') {
+                    renderPage('menu');
                 }
-                
-                if (typeof updateVisitInfo === 'function') { try { updateVisitInfo(); } catch(e) {} }
-                if (typeof updateFloatingButtons === 'function') { try { updateFloatingButtons(); } catch(e) {} }
-                if (typeof startKeepAlive === 'function') { try { startKeepAlive(); } catch(e) {} }
-                
-                setTimeout(function() {
-                    var nl = document.getElementById('newLoader');
-                    if (nl) { nl.style.display = 'none'; nl.classList.remove('active', 'away'); }
-                    var ok = document.getElementById('loaderOk');
-                    if (ok) { ok.style.display = 'none'; ok.classList.remove('active'); }
-                    document.querySelectorAll('.loaderGlow').forEach(function(el) { el.style.display = 'none'; el.classList.remove('active'); });
-                }, 400);
-            }, 250);
-        }, 1000);
-    }
+            }
+
+            // ========================================================
+            // به‌روزرسانی اطلاعات جانبی
+            // ========================================================
+            try {
+                if (typeof updateVisitInfo === 'function') {
+                    updateVisitInfo();
+                }
+            } catch (e) {}
+
+            try {
+                if (typeof updateFloatingButtons === 'function') {
+                    updateFloatingButtons();
+                }
+            } catch (e) {}
+
+            try {
+                if (typeof startKeepAlive === 'function') {
+                    startKeepAlive();
+                }
+            } catch (e) {}
+
+            // ========================================================
+            // پایان بارگذاری و مخفی کردن لودر
+            // ========================================================
+            window.__dataReady = true;
+            window.__bgProcessing = false;
+
+            console.log('🎉 همه اطلاعات آماده است');
+
+            setTimeout(function() {
+                var nl = document.getElementById('newLoader');
+
+                if (nl) {
+                    nl.style.display = 'none';
+                    nl.classList.remove('active', 'away');
+                }
+
+                var ok = document.getElementById('loaderOk');
+
+                if (ok) {
+                    ok.style.display = 'none';
+                    ok.classList.remove('active');
+                }
+
+                document.querySelectorAll('.loaderGlow').forEach(function(el) {
+                    el.style.display = 'none';
+                    el.classList.remove('active');
+                });
+            }, 400);
+
+        }).catch(function(err) {
+
+            console.error('❌ خطا در آماده‌سازی اطلاعات اصلی:', err);
+
+            window.__dataReady = false;
+            window.__bgProcessing = false;
+
+            alert(
+                '⚠️ بارگذاری اطلاعات اصلی با مشکل مواجه شد.\n' +
+                'لطفاً اتصال اینترنت را بررسی و صفحه را دوباره بارگذاری کنید.'
+            );
+
+            var nl = document.getElementById('newLoader');
+
+            if (nl) {
+                nl.classList.add('away');
+            }
+        });
+
+    }, 1000);
+}
+
     function showLoaderAnimation() {
         ldrStartTime = Date.now();
         ldrSecs = 0;
