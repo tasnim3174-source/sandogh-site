@@ -399,59 +399,67 @@ async function loadMainData() {
     };
 }
 
+
 // ============================================================
-// بارگذاری بدون کش
+// بارگذاری اطلاعات اصلی - نسخه 2
+// جلوگیری از بارگذاری تکراری + حفظ اطلاعات هر دو اکسل
 // ============================================================
 async function loadMainDataWithCache(forceRefresh = false) {
-    console.log('📥 بارگذاری اطلاعات جدید از گیت‌هاب...');
-    try {
+
+    // بروزرسانی اجباری: حذف اطلاعات قبلی و دریافت تازه
+    if (forceRefresh) {
+        console.log('🔄 بروزرسانی اجباری اطلاعات از گیت‌هاب...');
+
         try {
+            window.__mainDataLoadPromise = null;
+
             sessionStorage.removeItem('sandogh_data_v2');
             sessionStorage.removeItem('sandogh_data_time_v2');
+
             localStorage.removeItem('sandogh_data_v2');
             localStorage.removeItem('sandogh_data_time_v2');
-        } catch(e) {}
+        } catch (e) {}
+
         return await loadMainData();
+    }
+
+    // اگر بارگذاری قبلاً شروع شده، همان نتیجه را استفاده کن
+    if (window.__mainDataLoadPromise) {
+        console.log('♻️ استفاده از اطلاعات بارگذاری‌شده قبلی');
+        return await window.__mainDataLoadPromise;
+    }
+
+    console.log('📥 شروع دریافت اطلاعات data.xlsx و data1.xlsx...');
+
+    var promise = loadMainData();
+
+    window.__mainDataLoadPromise = promise;
+
+    try {
+        var data = await promise;
+
+        if (!data || !Array.isArray(data.members)) {
+            throw new Error('اطلاعات دریافتی معتبر نیست');
+        }
+
+        console.log(
+            '✅ اطلاعات هر دو اکسل آماده شد. تعداد اعضا: ' +
+            data.members.length
+        );
+
+        return data;
+
     } catch (e) {
-        console.error('❌ خطا:', e);
+
+        console.error('❌ خطا در دریافت اطلاعات:', e);
+
+        if (window.__mainDataLoadPromise === promise) {
+            window.__mainDataLoadPromise = null;
+        }
+
         throw e;
     }
 }
-
-// ============================================================
-// به‌روزرسانی اجباری
-// ============================================================
-async function forceUpdateData() {
-    if (!currentUser) return;
-    try {
-        try {
-            localStorage.removeItem('sandogh_data_v2');
-            localStorage.removeItem('sandogh_data_time_v2');
-            sessionStorage.removeItem('sandogh_data_v2');
-            sessionStorage.removeItem('sandogh_data_time_v2');
-        } catch(e) {}
-        
-        const data = await loadMainDataWithCache(true);
-        members = data.members;
-        transactions = data.transactions || [];
-        users = data.users;
-        transactionsByMember = new Map();
-        transactions.forEach(t => {
-            const id = String(t._memberId);
-            if (!transactionsByMember.has(id)) transactionsByMember.set(id, []);
-            transactionsByMember.get(id).push(t);
-        });
-        members.forEach(m => { memberScores[m.id] = calculateMemberScore(m); });
-
-        try { localStorage.setItem('sandogh_data_time_v2', String(Date.now())); } catch(e) {}
-        
-        if (currentPage) renderPage(currentPage);
-        showToast({ type: 'success', title: 'بروزرسانی موفق', message: 'اطلاعات به‌روز شد.' });
-    } catch (e) {
-        console.error('خطا در بروزرسانی:', e);
-    }
-}
-
 // ============================================================
 // بارگذاری از Apps Script (fallback)
 // ============================================================
