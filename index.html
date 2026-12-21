@@ -1174,7 +1174,16 @@ function ldrFinish() {
             }
 
             if (typeof renderPage === 'function') {
-                renderPage('menu');
+               renderPage('menu');
+
+// نمایش انتخاب حساب خانواده بعد از ورود موفق
+if (res.requireFamilySelect &&
+    typeof showFamilySelectScreen === 'function') {
+
+    setTimeout(function() {
+        showFamilySelectScreen();
+    }, 100);
+}
             }
         }
 
