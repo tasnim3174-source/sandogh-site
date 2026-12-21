@@ -899,75 +899,54 @@ function ldrFinish() {
 
     saveRememberMe(res.username, res.password);
 
+   
     // ============================================================
-    // آماده‌سازی وضعیت اولیه بدون اطلاعات مالی ساختگی
+    // آماده‌سازی اطلاعات اولیه از پاسخ احراز هویت
+    // بدون دانلود هیچ فایل Excel
     // ============================================================
-    members = [];
+    currentUser = res.user;
+
+    var familyAccounts = (
+        res.data &&
+        Array.isArray(res.data.members)
+    ) ? res.data.members : [];
+
+    members = familyAccounts;
     transactions = [];
-    users = res.data && Array.isArray(res.data.users)
-        ? res.data.users
-        : [];
+
+    users = (
+        res.data &&
+        Array.isArray(res.data.users)
+    ) ? res.data.users : [];
 
     transactionsByMember = new Map();
     memberScores = {};
 
     window.__dataReady = false;
-    window.__bgProcessing = true;
+    window.__bgProcessing = false;
 
-    // ============================================================
-    // نمایش سریع صفحه انتظار
-    // اطلاعات مالی تا زمان دریافت اکسل‌ها نمایش داده نمی‌شوند
-    // ============================================================
-    var appContainer = document.getElementById('appContainer');
-
-    if (appContainer) {
-        appContainer.innerHTML =
-            '<div class="app-page">' +
-                '<div id="contentArea" style="' +
-                    'display:block;' +
-                    'min-height:70vh;' +
-                    'padding:35px 18px;' +
-                    'text-align:center;' +
-                '">' +
-                    '<div style="' +
-                        'max-width:420px;' +
-                        'margin:70px auto;' +
-                        'padding:30px 20px;' +
-                        'border-radius:20px;' +
-                        'background:rgba(139,92,246,0.08);' +
-                        'border:1px solid rgba(139,92,246,0.2);' +
-                    '">' +
-                        '<div style="font-size:45px;margin-bottom:18px;">📊</div>' +
-                        '<div style="font-size:19px;font-weight:900;margin-bottom:12px;">ورود موفقیت‌آمیز بود</div>' +
-                        '<div style="font-size:14px;line-height:2;color:var(--text-secondary,#888);">' +
-                            'در حال آماده‌سازی اطلاعات صندوق و دریافت اطلاعات اعضا...' +
-                        '</div>' +
-                        '<div style="' +
-                            'width:38px;height:38px;' +
-                            'border:4px solid rgba(139,92,246,0.2);' +
-                            'border-top-color:#8b5cf6;' +
-                            'border-radius:50%;' +
-                            'margin:24px auto 0;' +
-                            'animation:ldrSpin 0.8s linear infinite;' +
-                        '"></div>' +
-                    '</div>' +
-                '</div>' +
-            '</div>';
-
-        if (!document.getElementById('ldrSpinStyle')) {
-            var style = document.createElement('style');
-            style.id = 'ldrSpinStyle';
-            style.textContent =
-                '@keyframes ldrSpin {' +
-                '0% { transform:rotate(0deg); }' +
-                '100% { transform:rotate(360deg); }' +
-                '}';
-            document.head.appendChild(style);
-        }
+    // شناسه عضو اصلی
+    if (!currentUser.memberId) {
+        currentUser.memberId =
+            currentUser.id ||
+            currentUser.accountNumber ||
+            currentUser.username;
     }
 
+    try {
+        localStorage.setItem(
+            'currentUser',
+            JSON.stringify(currentUser)
+        );
+    } catch (e) {}
+
+    // فقط نام کاربری ذخیره شود
+    saveRememberMe(res.username, '');
+
+    console.log('✅ ورود موفق؛ اطلاعات خانواده:', members.length);
+
     // ============================================================
-    // بستن لودر اصلی؛ منتظر اکسل‌ها نمی‌مانیم
+    // بستن لودر اصلی
     // ============================================================
     var nl = document.getElementById('newLoader');
 
@@ -988,279 +967,86 @@ function ldrFinish() {
         el.classList.remove('active');
     });
 
-    console.log('✅ ورود انجام شد؛ دریافت اطلاعات اصلی در پس‌زمینه ادامه دارد');
-
     // ============================================================
-    // استفاده از همان درخواست شروع‌شده در login.js
+    // نمایش سریع برنامه
     // ============================================================
-    var dataPromise = window.__mainDataLoadPromise;
+    var appContainer = document.getElementById('appContainer');
 
-    if (!dataPromise) {
-        if (typeof startBackgroundDataLoad === 'function') {
-            try {
-                dataPromise = startBackgroundDataLoad();
-            } catch (e) {
-                dataPromise = Promise.reject(e);
-            }
-        } else {
-            dataPromise = Promise.reject(
-                new Error('تابع بارگذاری اطلاعات اصلی پیدا نشد')
-            );
-        }
+    if (appContainer) {
+        appContainer.innerHTML =
+            '<div class="app-page">' +
+                '<div id="contentArea"></div>' +
+            '</div>';
     }
 
-    Promise.resolve(dataPromise).then(function(fullData) {
-
-        // ========================================================
-        // بررسی صحت اطلاعات دریافتی
-        // ========================================================
-        if (!fullData || !Array.isArray(fullData.members)) {
-            throw new Error('اطلاعات اعضا معتبر نیست');
-        }
-
-        // ========================================================
-        // جایگزینی با اطلاعات واقعی اکسل‌ها
-        // ========================================================
-        members = fullData.members;
-
-        transactions = Array.isArray(fullData.transactions)
-            ? fullData.transactions
-            : [];
-
-        users = Array.isArray(fullData.users)
-            ? fullData.users
-            : [];
-
-        window.__fullMembers = members;
-        window.__fullTransactions = transactions;
-        window.__fullUsers = users;
-
-        console.log('✅ اطلاعات اصلی آماده شد');
-        console.log('👥 تعداد اعضا:', members.length);
-        console.log('💳 تعداد تراکنش‌ها:', transactions.length);
-
-        // ========================================================
-        // پیدا کردن عضو واقعی کاربر
-        // ========================================================
-        var realMember = members.find(function(m) {
-            return (
-                String(m.accountNumber || '') === String(currentUser.accountNumber || '') ||
-                String(m.accountNumber || '') === String(currentUser.username || '') ||
-                String(m.id || '') === String(currentUser.id || '') ||
-                String(m.username || '') === String(currentUser.username || '')
-            );
-        });
-
-        if (realMember) {
-            currentUser.memberId = realMember.id;
-
-            try {
-                localStorage.setItem(
-                    'currentUser',
-                    JSON.stringify(currentUser)
-                );
-            } catch (e) {}
-
-            console.log('✅ عضو واقعی کاربر پیدا شد:', realMember.id);
-        } else {
-            console.warn('⚠️ عضو متناظر با حساب کاربر پیدا نشد');
-        }
-
-        // ========================================================
-        // دسته‌بندی تراکنش‌ها بر اساس عضو
-        // ========================================================
-        transactionsByMember = new Map();
-
-        transactions.forEach(function(t) {
-            var id = String(t._memberId || '');
-
-            if (!transactionsByMember.has(id)) {
-                transactionsByMember.set(id, []);
-            }
-
-            transactionsByMember.get(id).push(t);
-        });
-
-        // ========================================================
-        // محاسبه امتیاز اعضا
-        // ========================================================
-        memberScores = {};
-
-        if (typeof calculateMemberScore === 'function') {
-            members.forEach(function(m) {
-                try {
-                    memberScores[m.id] = calculateMemberScore(m);
-                } catch (e) {
-                    console.warn(
-                        'خطا در محاسبه امتیاز عضو:',
-                        m.id,
-                        e
-                    );
-
-                    memberScores[m.id] = 0;
-                }
-            });
-        }
-
-        // ========================================================
-        // بارگذاری سکه‌ها و اعلان‌ها
-        // ========================================================
-        try {
-            if (typeof loadCoins === 'function') {
-                loadCoins();
-            }
-        } catch (e) {
-            console.warn('خطا در بارگذاری سکه‌ها:', e);
-        }
-
-        try {
-            if (typeof loadNotifications === 'function') {
-                loadNotifications();
-            }
-        } catch (e) {
-            console.warn('خطا در بارگذاری اعلان‌ها:', e);
-        }
-
-        // ========================================================
-        // پیدا کردن عضو فعلی
-        // ========================================================
-        var currentMember = members.find(function(m) {
-            return (
-                String(m.id || '') === String(currentUser.memberId || '') ||
-                String(m.accountNumber || '') === String(currentUser.accountNumber || '') ||
-                String(m.accountNumber || '') === String(currentUser.username || '')
-            );
-        });
-
-        // ========================================================
-        // پیدا کردن اعضای خانواده
-        // ========================================================
-        var familyMembers = [];
-
-        if (currentMember && currentMember.heh1) {
-            familyMembers = members.filter(function(m) {
-                return String(m.heh1) === String(currentMember.heh1);
-            });
-        }
-
-        // ========================================================
-        // نمایش منوی اصلی یا انتخاب خانواده
-        // ========================================================
-        var isHead = currentMember &&
-            String(currentMember.heh2) === '01';
-
-        var hasFamilySelect =
-            typeof showFamilySelectScreen === 'function';
-
-        if (isHead && familyMembers.length > 1 && hasFamilySelect) {
-
-            var nav = document.getElementById('bottomNavDirect');
-
-            if (nav) {
-                nav.style.display = 'none';
-            }
-
-            showFamilySelectScreen();
-
-        } else {
-
-            var container = document.getElementById('appContainer');
-
-            if (container) {
-                container.innerHTML =
-                    '<div class="app-page">' +
-                    '<div id="contentArea"></div>' +
-                    '</div>';
-            }
-
-            if (typeof renderPage === 'function') {
-               renderPage('menu');
-
-// نمایش انتخاب حساب خانواده بعد از ورود موفق
-if (res.requireFamilySelect &&
-    typeof showFamilySelectScreen === 'function') {
-
-    setTimeout(function() {
-        showFamilySelectScreen();
-    }, 100);
-}
-            }
-        }
-
-        // ========================================================
-        // به‌روزرسانی اطلاعات جانبی
-        // ========================================================
-        try {
-            if (typeof updateVisitInfo === 'function') {
-                updateVisitInfo();
-            }
-        } catch (e) {
-            console.warn('خطا در به‌روزرسانی اطلاعات بازدید:', e);
-        }
-
-        try {
-            if (typeof updateFloatingButtons === 'function') {
-                updateFloatingButtons();
-            }
-        } catch (e) {
-            console.warn('خطا در دکمه‌های شناور:', e);
-        }
-
-        try {
-            if (typeof startKeepAlive === 'function') {
-                startKeepAlive();
-            }
-        } catch (e) {
-            console.warn('خطا در KeepAlive:', e);
-        }
-
-        // ========================================================
-        // اعلام آمادگی کامل برنامه
-        // ========================================================
-        window.__dataReady = true;
-        window.__bgProcessing = false;
-
-        console.log('🎉 برنامه با اطلاعات واقعی آماده استفاده است');
-
-    }).catch(function(err) {
-
-        console.error('❌ خطا در آماده‌سازی اطلاعات اصلی:', err);
-
-        window.__dataReady = false;
-        window.__bgProcessing = false;
-
-        // اطلاعات مالی ناقص نمایش داده نمی‌شود
-        var content = document.getElementById('contentArea');
-
-        if (content) {
-            content.innerHTML =
-                '<div style="' +
-                    'max-width:420px;' +
-                    'margin:60px auto;' +
-                    'padding:25px;' +
-                    'text-align:center;' +
-                    'border-radius:18px;' +
-                    'background:rgba(239,68,68,0.08);' +
-                '">' +
-                    '<div style="font-size:40px;">⚠️</div>' +
-                    '<h3>دریافت اطلاعات با مشکل مواجه شد</h3>' +
-                    '<p style="line-height:2;">' +
-                        'اطلاعات اصلی صندوق دریافت نشد. لطفاً اتصال اینترنت را بررسی و صفحه را دوباره بارگذاری کنید.' +
-                    '</p>' +
-                    '<button onclick="location.reload()" style="' +
-                        'padding:12px 25px;' +
-                        'border:0;' +
-                        'border-radius:10px;' +
-                        'background:#8b5cf6;' +
-                        'color:white;' +
-                        'font-weight:bold;' +
-                        'cursor:pointer;' +
-                    '">تلاش مجدد</button>' +
-                '</div>';
-        }
+    // ============================================================
+    // نمایش انتخاب حساب خانواده
+    // ============================================================
+    var currentMember = members.find(function(m) {
+        return (
+            String(m.accountNumber || '') ===
+                String(currentUser.accountNumber || '') ||
+            String(m.id || '') ===
+                String(currentUser.memberId || '') ||
+            String(m.username || '') ===
+                String(currentUser.username || '')
+        );
     });
-}
 
+    var familyMembers = [];
+
+    if (currentMember && currentMember.heh1) {
+        familyMembers = members.filter(function(m) {
+            return String(m.heh1) === String(currentMember.heh1);
+        });
+    }
+
+    var isHead = currentMember &&
+        String(currentMember.heh2 || '') === '01';
+
+    if (
+        isHead &&
+        familyMembers.length > 1 &&
+        typeof showFamilySelectScreen === 'function'
+    ) {
+        var nav = document.getElementById('bottomNavDirect');
+
+        if (nav) nav.style.display = 'none';
+
+        showFamilySelectScreen();
+
+        console.log('✅ انتخاب حساب خانواده نمایش داده شد');
+
+    } else {
+        if (typeof renderPage === 'function') {
+            renderPage('menu');
+        }
+
+        console.log('✅ ورود مستقیم به منوی اصلی');
+    }
+
+    // ============================================================
+    // راه‌اندازی امکانات غیرمرتبط با دانلود Excel
+    // ============================================================
+    try {
+        if (typeof updateVisitInfo === 'function') {
+            updateVisitInfo();
+        }
+    } catch (e) {}
+
+    try {
+        if (typeof updateFloatingButtons === 'function') {
+            updateFloatingButtons();
+        }
+    } catch (e) {}
+
+    try {
+        if (typeof startKeepAlive === 'function') {
+            startKeepAlive();
+        }
+    } catch (e) {}
+
+    console.log('🎉 ورود کامل شد؛ هیچ فایل Excel دانلود نشد');
 
     function showLoaderAnimation() {
         ldrStartTime = Date.now();
