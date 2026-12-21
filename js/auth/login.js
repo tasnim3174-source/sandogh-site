@@ -1,27 +1,26 @@
 
 /* ============================================================
-   صندوق اتحاد - ورود و Remember Me
-   نسخه: 3.3 - جلوگیری از بارگذاری تکراری اطلاعات اصلی
-   حفظ login-users.json + کش + ذرات جادویی
+   صندوق اتحاد - ورود امن از طریق Google Apps Script
+   احراز هویت فقط از data1.xlsx
+   انتخاب حساب خانواده بدون بارگذاری data.xlsx
    ============================================================ */
 
 // ============================================================
-// آدرس فایل کاربران (سبک - فقط اطلاعات ورود)
+// Remember Me - فقط نام کاربری ذخیره می‌شود
 // ============================================================
-var LOGIN_USERS_URL = 'https://raw.githubusercontent.com/tasnim3174-source/sandogh-site/main/login-users.json';
 
-// ============================================================
-// ذخیره و بارگذاری Remember Me
-// ============================================================
-function saveRememberMe(username, password) {
+function saveRememberMe(username) {
     try {
-        if (document.getElementById('rememberMe') && document.getElementById('rememberMe').checked) {
+        var remember = document.getElementById('rememberMe');
+
+        // رمزهای ذخیره‌شده از نسخه‌های قبلی حذف شوند
+        localStorage.removeItem('sandogh_remember_password');
+
+        if (remember && remember.checked) {
             localStorage.setItem('sandogh_remember_username', username);
-            localStorage.setItem('sandogh_remember_password', password);
             localStorage.setItem('sandogh_remember_checked', 'true');
         } else {
             localStorage.removeItem('sandogh_remember_username');
-            localStorage.removeItem('sandogh_remember_password');
             localStorage.setItem('sandogh_remember_checked', 'false');
         }
     } catch (e) {}
@@ -44,31 +43,30 @@ document.addEventListener('DOMContentLoaded', forceEnglishKeyboard);
 
 function loadRememberMe() {
     try {
-        const username = localStorage.getItem('sandogh_remember_username') || '';
-        const password = localStorage.getItem('sandogh_remember_password') || '';
-        const checked = localStorage.getItem('sandogh_remember_checked') === 'true';
+        var username = localStorage.getItem('sandogh_remember_username') || '';
+        var checked = localStorage.getItem('sandogh_remember_checked') === 'true';
 
-        if (username && password && checked) {
-            var u = document.getElementById('loginUsername');
-            var p = document.getElementById('loginPassword');
-            var r = document.getElementById('rememberMe');
+        // حذف رمز ذخیره‌شده قبلی
+        localStorage.removeItem('sandogh_remember_password');
 
-            if (u) u.value = username;
-            if (p) p.value = password;
-            if (r) r.checked = true;
+        var u = document.getElementById('loginUsername');
+        var p = document.getElementById('loginPassword');
+        var r = document.getElementById('rememberMe');
 
-            return true;
-        }
+        if (u && username && checked) u.value = username;
+        if (p) p.value = '';
+        if (r) r.checked = checked;
 
-        return false;
+        return !!(username && checked);
     } catch (e) {
         return false;
     }
 }
 
 // ============================================================
-// مخفی کردن نوار پایین
+// نمایش و مخفی کردن نوار پایین
 // ============================================================
+
 function hideBottomNav() {
     var mainNav = document.getElementById('mainBottomNav');
     if (mainNav) mainNav.style.display = 'none';
@@ -80,119 +78,91 @@ function showBottomNav() {
 }
 
 // ============================================================
-// خواندن سبک login-users.json از GitHub
+// تبدیل حساب‌های خانواده به ساختار مورد انتظار برنامه
 // ============================================================
-async function fetchLoginUsers() {
-    console.log('📥 خواندن login-users.json از GitHub...');
 
-    var t0 = Date.now();
+function prepareFamilyAccounts(accounts, primaryUser) {
+    if (!Array.isArray(accounts)) accounts = [];
 
-    var response = await fetch(LOGIN_USERS_URL, {
-        cache: 'no-cache'
+    var result = accounts.map(function(a, index) {
+        var accountNumber = String(a.accountNumber || '').trim();
+        var username = String(a.username || accountNumber).trim();
+        var memberId = String(a.id || accountNumber || username).trim();
+
+        return {
+            id: memberId,
+            memberId: memberId,
+            username: username,
+            accountNumber: accountNumber,
+            firstName: a.firstName || '',
+            name: a.firstName || '',
+            phone: a.phone || '',
+            phone1: a.phone || '',
+            heh1: a.heh1 || '',
+            heh2: a.heh2 || '',
+            karbari: username,
+            isCouncil: !!a.isCouncil,
+            isAdmin: !!a.isAdmin
+        };
     });
 
-    if (!response.ok) {
-        throw new Error(
-            'خطا در خواندن اطلاعات ورود (HTTP ' + response.status + ')'
+    // اگر سرور حساب اصلی را در فهرست خانواده برنگرداند،
+    // آن را به فهرست اضافه می‌کنیم.
+    if (primaryUser) {
+        var primaryId = String(
+            primaryUser.id ||
+            primaryUser.accountNumber ||
+            primaryUser.username
         );
-    }
 
-    var users = await response.json();
-
-    if (!Array.isArray(users)) {
-        throw new Error('اطلاعات ورود نامعتبر است');
-    }
-
-    console.log(
-        '✅ ' + users.length + ' کاربر در ' +
-        (Date.now() - t0) + 'ms'
-    );
-
-    return users;
-}
-
-// ============================================================
-// بارگذاری اطلاعات اصلی فقط یک بار
-// ============================================================
-function startBackgroundDataLoad() {
-
-    // اگر قبلاً بارگذاری شروع شده، همان Promise استفاده شود
-    if (window.__mainDataLoadPromise) {
-        console.log('♻️ استفاده از بارگذاری قبلی اطلاعات اصلی');
-        return window.__mainDataLoadPromise;
-    }
-
-    if (typeof loadMainDataWithCache !== 'function') {
-        window.__bgProcessing = false;
-        window.__dataReady = false;
-
-        return Promise.reject(
-            new Error('تابع loadMainDataWithCache پیدا نشد')
-        );
-    }
-
-    console.log('⏳ شروع بارگذاری اطلاعات اصلی در پس‌زمینه...');
-
-    var t0 = Date.now();
-
-    window.__bgProcessing = true;
-    window.__dataReady = false;
-
-    window.__mainDataLoadPromise = loadMainDataWithCache(false)
-        .then(function(fullData) {
-
-            if (!fullData || !Array.isArray(fullData.members)) {
-                throw new Error('اطلاعات اعضا معتبر نیست');
-            }
-
-            // ذخیره اطلاعات کامل برای استفاده در ldrFinish
-            window.__fullMembers = fullData.members;
-            window.__fullTransactions = Array.isArray(fullData.transactions)
-                ? fullData.transactions
-                : [];
-
-            window.__fullUsers = Array.isArray(fullData.users)
-                ? fullData.users
-                : [];
-
-            console.log(
-                '✅ بارگذاری اطلاعات اصلی کامل شد در ' +
-                (Date.now() - t0) + 'ms'
-            );
-
-            window.__dataReady = true;
-            window.__bgProcessing = false;
-
-            return fullData;
-        })
-        .catch(function(err) {
-
-            console.error('❌ خطا در بارگذاری اطلاعات اصلی:', err);
-
-            window.__dataReady = false;
-            window.__bgProcessing = false;
-
-            // اجازه تلاش مجدد در صورت خطا
-            window.__mainDataLoadPromise = null;
-
-            throw err;
+        var exists = result.some(function(m) {
+            return String(m.id) === primaryId ||
+                   String(m.accountNumber) === String(primaryUser.accountNumber);
         });
 
-    return window.__mainDataLoadPromise;
+        if (!exists) {
+            result.unshift({
+                id: primaryId,
+                memberId: primaryId,
+                username: primaryUser.username || '',
+                accountNumber: primaryUser.accountNumber || '',
+                firstName: primaryUser.firstName || '',
+                name: primaryUser.firstName || '',
+                phone: primaryUser.phone || '',
+                phone1: primaryUser.phone || '',
+                heh1: primaryUser.heh1 || '',
+                heh2: '',
+                karbari: primaryUser.username || '',
+                isCouncil: !!primaryUser.isCouncil,
+                isAdmin: !!primaryUser.isAdmin
+            });
+        }
+    }
+
+    return result;
 }
 
 // ============================================================
 // تابع ورود اصلی
 // ============================================================
+
 async function handleLogin() {
 
     hideBottomNav();
 
-    const username = document.getElementById('loginUsername').value.trim();
-    const password = document.getElementById('loginPassword').value.trim();
+    var usernameInput = document.getElementById('loginUsername');
+    var passwordInput = document.getElementById('loginPassword');
+
+    var username = usernameInput ? usernameInput.value.trim() : '';
+    var password = passwordInput ? passwordInput.value : '';
 
     if (!username || !password) {
         alert('⚠️ لطفاً نام کاربری و رمز عبور را وارد کنید');
+        return;
+    }
+
+    if (typeof ADMIN_URL === 'undefined' || !ADMIN_URL) {
+        alert('❌ آدرس ارتباط با سرور تعریف نشده است');
         return;
     }
 
@@ -200,142 +170,143 @@ async function handleLogin() {
     loginResult = null;
 
     window.__bgProcessing = false;
+    window.__dataReady = false;
 
-    document.getElementById('loginPage').style.display = 'none';
+    var loginPage = document.getElementById('loginPage');
+    if (loginPage) loginPage.style.display = 'none';
+
     showLoaderAnimation();
 
     try {
 
-        var user = null;
-        var usersList = null;
+        console.log('🔐 ارسال درخواست احراز هویت به سرور...');
 
-        // ============================================================
-        // مرحله ۱: بررسی کش کاربران
-        // ============================================================
-        var cachedUsers = loadUsersFromCache();
-
-        if (cachedUsers && cachedUsers.length > 0) {
-
-            user = cachedUsers.find(function(u) {
-                return (
-                    (u.username === username || u.accountNumber === username) &&
-                    u.password === password
-                );
-            });
-
-            if (user) {
-                console.log('⚡ کاربر از cache پیدا شد');
-                usersList = cachedUsers;
-            }
-        }
-
-        // ============================================================
-        // مرحله ۲: بررسی login-users.json
-        // ============================================================
-        if (!user) {
-
-            var loginUsers = await fetchLoginUsers();
-
-            user = loginUsers.find(function(u) {
-                return (
-                    (u.username === username || u.accountNumber === username) &&
-                    u.password === password
-                );
-            });
-
-            if (user) {
-                usersList = loginUsers;
-                saveUsersToCache(loginUsers);
-            }
-        }
-
-        // ============================================================
-        // نتیجه ورود
-        // ============================================================
-        if (user) {
-
-            loginResult = {
-                success: true,
-                user: user,
-                data: {
-                    members: [],
-                    transactions: [],
-                    users: usersList || []
-                },
+        // احراز هویت فقط از Apps Script و data1.xlsx
+        var response = await fetch(ADMIN_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify({
+                action: 'smartLogin',
                 username: username,
                 password: password
-            };
+            }),
+            cache: 'no-store'
+        });
 
-            // ذخیره اطلاعات Remember Me
-            saveRememberMe(username, password);
-
-            // ========================================================
-            // شروع بارگذاری اطلاعات اصلی فقط بعد از ورود موفق
-            // ========================================================
-            startBackgroundDataLoad().catch(function(err) {
-                console.error(
-                    'خطا در آماده‌سازی اطلاعات اصلی:',
-                    err
-                );
-            });
-
-            // ========================================================
-            // ثبت ورود با تأخیر
-            // ========================================================
-            setTimeout(function() {
-                try {
-                    if (typeof logUserLogin === 'function') {
-                        logUserLogin(
-                            username,
-                            user.name || user.firstName || username
-                        );
-                    }
-                } catch (e) {}
-            }, 3000);
-
-            // ========================================================
-            // پاداش ورود روزانه با تأخیر
-            // ========================================================
-            setTimeout(function() {
-                try {
-                    if (typeof awardDailyLogin === 'function') {
-                        Promise.resolve(
-                            awardDailyLogin(user)
-                        ).catch(function() {});
-                    }
-                } catch (e) {}
-            }, 4000);
-
-        } else {
-
-            loginResult = {
-                success: false,
-                error: 'نام کاربری یا رمز عبور اشتباه است'
-            };
-
+        if (!response.ok) {
+            throw new Error('خطای ارتباط با سرور: HTTP ' + response.status);
         }
+
+        var result = await response.json();
+
+        if (!result || result.ok !== true || !result.user) {
+            throw new Error(
+                result && result.error
+                    ? result.error
+                    : 'نام کاربری یا رمز عبور اشتباه است'
+            );
+        }
+
+        var serverUser = result.user;
+
+        // تبدیل حساب‌های برگشتی سرور به ساختار برنامه
+        var familyMembers = prepareFamilyAccounts(
+            result.familyAccounts,
+            serverUser
+        );
+
+        if (!familyMembers.length) {
+            throw new Error('هیچ حسابی برای ورود پیدا نشد');
+        }
+
+        // پیدا کردن حساب اصلی
+        var primaryId = String(
+            serverUser.id ||
+            serverUser.accountNumber ||
+            serverUser.username
+        );
+
+        var primaryMember = familyMembers.find(function(m) {
+            return String(m.id) === primaryId ||
+                   String(m.accountNumber) === String(serverUser.accountNumber);
+        }) || familyMembers[0];
+
+        var primaryUser = {
+            id: primaryMember.id,
+            memberId: primaryMember.id,
+            username: serverUser.username || username,
+            accountNumber: serverUser.accountNumber || primaryMember.accountNumber,
+            firstName: serverUser.firstName || primaryMember.firstName || '',
+            name: serverUser.firstName || primaryMember.firstName || '',
+            phone: serverUser.phone || primaryMember.phone || '',
+            heh1: serverUser.heh1 || primaryMember.heh1 || '',
+            isCouncil: !!serverUser.isCouncil,
+            isAdmin: !!serverUser.isAdmin
+        };
+
+        // کاربران خانواده برای تابع selectFamilyUser
+        var familyUsers = familyMembers.map(function(m) {
+            return {
+                id: m.id,
+                memberId: m.id,
+                username: m.username,
+                accountNumber: m.accountNumber,
+                firstName: m.firstName,
+                name: m.firstName,
+                phone: m.phone,
+                heh1: m.heh1,
+                isCouncil: m.isCouncil,
+                isAdmin: m.isAdmin
+            };
+        });
+
+        // اطلاعات سبک ورود؛ هیچ Excel دیگری دانلود نمی‌شود
+        loginResult = {
+            success: true,
+            requireFamilySelect: true,
+            user: primaryUser,
+            data: {
+                members: familyMembers,
+                transactions: [],
+                users: familyUsers
+            },
+            username: username,
+            password: ''
+        };
+
+        // ذخیره فقط نام کاربری
+        saveRememberMe(username);
+
+        console.log('✅ احراز هویت موفق');
+        console.log('👨‍👩‍👧‍👦 تعداد حساب‌های خانواده:', familyMembers.length);
+
+        // رمز از حافظه ورودی پاک شود
+        if (passwordInput) passwordInput.value = '';
+        password = '';
 
     } catch (error) {
 
-        console.error('خطای ورود:', error);
+        console.error('❌ خطای ورود:', error);
 
         loginResult = {
             success: false,
-            error: 'خطا در اتصال: ' + error.message
+            error: error.message || 'خطا در احراز هویت'
         };
-
     }
 
     loginDataReady = true;
 }
 
 // ============================================================
-// راه‌اندازی Enter برای ورود
+// راه‌اندازی کلید Enter
 // ============================================================
+
 document.addEventListener('DOMContentLoaded', function() {
 
-    const usernameInput = document.getElementById('loginUsername');
-    const passwordInput = document.getElementById('loginPassword');
+    var usernameInput = document.getElementById('loginUsername');
+    var passwordInput = document.getElementById('loginPassword');
 
     if (usernameInput && passwordInput) {
 
@@ -343,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (e.key === 'Enter') {
                 e.preventDefault();
 
-                if (this.value.trim() && passwordInput.value.trim()) {
+                if (this.value.trim() && passwordInput.value) {
                     handleLogin();
                 } else if (this.value.trim()) {
                     passwordInput.focus();
@@ -355,18 +326,18 @@ document.addEventListener('DOMContentLoaded', function() {
             if (e.key === 'Enter') {
                 e.preventDefault();
 
-                if (usernameInput.value.trim() && this.value.trim()) {
+                if (usernameInput.value.trim() && this.value) {
                     handleLogin();
                 }
             }
         });
     }
 
-    // فعال‌سازی ذرات جادویی در صفحه لاگین
+    // فعال‌سازی ذرات جادویی
     if (window.Animations) {
         setTimeout(function() {
             Animations.enableMagicParticles();
-            console.log('✨ ذرات جادویی در صفحه لاگین فعال شدند.');
+            console.log('✨ ذرات جادویی فعال شدند');
         }, 1000);
     }
 
