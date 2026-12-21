@@ -912,6 +912,14 @@ function ldrFinish() {
     ) ? res.data.members : [];
 
     members = familyAccounts;
+
+    // هماهنگ‌سازی ساختار ورود با فایل family-select.js
+    // login.js اعضا را در loginResult.data.members قرار می‌دهد،
+    // اما family-select.js فهرست را از loginResult.familyAccounts می‌خواند.
+    if (loginResult && Array.isArray(members)) {
+        loginResult.familyAccounts = members;
+    }
+
     transactions = [];
 
     users = (
@@ -1047,8 +1055,10 @@ function ldrFinish() {
     } catch (e) {}
 
     console.log('🎉 ورود کامل شد؛ هیچ فایل Excel دانلود نشد');
+}
 
-    function showLoaderAnimation() {
+// پایان ldrFinish؛ توابع زیر باید در سطح اصلی صفحه تعریف شوند.
+function showLoaderAnimation() {
         ldrStartTime = Date.now();
         ldrSecs = 0;
         if (ldrSecT) clearInterval(ldrSecT);
