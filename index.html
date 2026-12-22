@@ -906,12 +906,12 @@ function ldrFinish() {
     // ============================================================
     currentUser = res.user;
 
-    var familyAccounts = (
-        res.data &&
-        Array.isArray(res.data.members)
-    ) ? res.data.members : [];
+   // دریافت اعضای خانواده فقط از پاسخ احراز هویت data1
+var familyAccounts = Array.isArray(res.familyAccounts)
+    ? res.familyAccounts
+    : [];
 
-    members = familyAccounts;
+members = familyAccounts;
 
     // هماهنگ‌سازی ساختار ورود با فایل family-select.js
     // login.js اعضا را در loginResult.data.members قرار می‌دهد،
