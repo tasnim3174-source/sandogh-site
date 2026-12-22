@@ -281,7 +281,11 @@ async function handleLogin() {
 
         console.log('✅ احراز هویت موفق');
         console.log('👨‍👩‍👧‍👦 تعداد حساب‌های خانواده:', familyMembers.length);
-
+// نگهداری موقت اطلاعات احراز هویت فقط در حافظه نشست
+window.__authSession = {
+    username: username,
+    password: password
+};
         // رمز از حافظه ورودی پاک شود
         if (passwordInput) passwordInput.value = '';
         password = '';
