@@ -39,6 +39,7 @@ function handleLogoutFromNav() {
 }
 
 // ===== توابع امتیازدهی =====
+
 async function awardDailyLogin(user) {
     if (!user || !user.memberId) {
         throw new Error('شناسه عضو موجود نیست');
@@ -48,7 +49,8 @@ async function awardDailyLogin(user) {
 
     var url = ADMIN_URL + '?action=addPoints'
         + '&user=' + encodeURIComponent(user.memberId)
-        + '&reason=' + encodeURIComponent('ورود روزانه')
+        + '&name=' + encodeURIComponent(user.name || user.firstName || '')
+        + '&reason=' + encodeURIComponent('daily_login')
         + '&points=1'
         + '&uniqueKey=' + encodeURIComponent(
             'daily_' + today + '_' + user.memberId
@@ -62,16 +64,17 @@ async function awardDailyLogin(user) {
 
     var result = await response.json();
 
-    if (result && (
-        result.ok === false ||
-        result.success === false ||
-        result.error
-    )) {
+    if (result.already) {
+        return result;
+    }
+
+    if (!result || result.ok !== true) {
         throw new Error(result.error || 'ثبت پاداش ناموفق بود');
     }
 
     return result;
 }
+
 
 function awardBirthday(user, data) {
     if (!user || !user.memberId || !data || !data.members) return;
