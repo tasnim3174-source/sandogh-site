@@ -212,28 +212,67 @@ async function loadClubFromAdmin() {
     } catch(e) { console.warn('خطا در دریافت فروشگاه از پنل مدیریت', e); }
 }
 
+
 async function buyProduct(shenaseh, name, price) {
-    if (userCoins < price) { alert('امتیاز کافی ندارید!'); return; }
-    if (!confirm('خرید ' + name + ' به قیمت ' + price + ' امتیاز؟')) return;
+    if (!currentUser || !currentUser.memberId) {
+        alert('❌ ابتدا وارد حساب کاربری شوید.');
+        return;
+    }
+
+    price = Number(price);
+
+    if (!Number.isFinite(price) || price < 0) {
+        alert('❌ قیمت محصول معتبر نیست.');
+        return;
+    }
+
+    if (userCoins < price) {
+        alert('امتیاز کافی ندارید!');
+        return;
+    }
+
+    if (!confirm('ثبت درخواست خرید ' + name + ' به قیمت ' + price + ' امتیاز؟')) {
+        return;
+    }
+
     try {
-        const url = SHOP_URL + '?action=resolvePurchase&user=' + encodeURIComponent(currentUser.memberId) +
-            '&name=' + encodeURIComponent(currentUser.firstName || currentUser.username || '') +
-            '&productId=' + encodeURIComponent(shenaseh) + '&product=' + encodeURIComponent(name) +
-            '&price=' + encodeURIComponent(price);
-        const r = await fetch(url);
-        const d = await r.json();
-        if (d && d.ok === false) { alert('❌ ' + (d.error || 'خرید انجام نشد')); return; }
-        userCoins -= price;
-        coinHistory.push({date:new Date().toLocaleString('fa-IR'), amount:-Number(price), reason:'خرید از فروشگاه', detail:'محصول: '+name});
-        userPurchases.push({orderCode:(d && (d.orderCode || d.id)) || ('ORD-' + Date.now().toString().slice(-6)), productId:shenaseh, productName:name, price:Number(price), date:new Date().toLocaleString('fa-IR'), delivered:false});
-        saveCoins();
-        alert('✅ خرید موفق!');
+        const url = SHOP_URL + '?action=requestPurchase'
+            + '&user=' + encodeURIComponent(currentUser.memberId)
+            + '&name=' + encodeURIComponent(currentUser.firstName || currentUser.username || '')
+            + '&productId=' + encodeURIComponent(shenaseh)
+            + '&product=' + encodeURIComponent(name)
+            + '&price=' + encodeURIComponent(price);
+
+        const response = await fetch(url, {
+            method: 'GET',
+            cache: 'no-cache'
+        });
+
+        if (!response.ok) {
+            throw new Error('ارتباط با سرور ناموفق بود.');
+        }
+
+        const data = await response.json();
+
+        if (!data || data.ok !== true) {
+            throw new Error(data && data.error
+                ? data.error
+                : 'ثبت درخواست خرید ناموفق بود.');
+        }
+
+        // امتیاز در سرور کسر شده است؛ اینجا دوباره کسر نمی‌کنیم.
         await loadClubFromAdmin();
+
+        alert('✅ درخواست خرید شما ثبت شد و برای تأیید مدیر ارسال گردید.');
+
         renderPage('club');
-    } catch(e) {
-        alert('❌ ارتباط با پنل مدیریت برقرار نشد');
+
+    } catch (e) {
+        console.error('buyProduct error:', e);
+        alert('❌ ثبت درخواست خرید ناموفق بود:\n' + e.message);
     }
 }
+
 
 // ===== توابع سکه =====
 function saveCoins() {
