@@ -208,6 +208,7 @@ function setTxType(type) {
 }
 
 
+
 async function submitDepositWithdraw(e) {
     var btn = e.currentTarget || e.target;
     var originalText = btn.innerHTML;
@@ -220,8 +221,16 @@ async function submitDepositWithdraw(e) {
     var installments = document.getElementById('txInstallments').value.trim();
     var desc = document.getElementById('txDesc').value.trim();
 
-    if (!date || !amount || Number(amount) <= 0) {
+    var amountNumber = Number(amount.replace(/[,\s]/g, ''));
+
+    if (!date || !amount || !Number.isFinite(amountNumber) ||
+        amountNumber <= 0 || amountNumber > 1000000000000) {
         alert('⚠️ لطفاً تاریخ و مبلغ معتبر وارد کنید.');
+        return;
+    }
+
+    if (type !== 'deposit' && type !== 'withdraw') {
+        alert('⚠️ نوع درخواست معتبر نیست.');
         return;
     }
 
@@ -254,13 +263,12 @@ async function submitDepositWithdraw(e) {
             + '&accountNumber=' + encodeURIComponent(accountNumber)
             + '&type=' + encodeURIComponent(type)
             + '&date=' + encodeURIComponent(date)
-            + '&amount=' + encodeURIComponent(amount)
+            + '&amount=' + encodeURIComponent(amountNumber)
             + '&method=' + encodeURIComponent(method)
             + '&salary=' + encodeURIComponent(salary)
             + '&installments=' + encodeURIComponent(installments)
             + '&description=' + encodeURIComponent(desc);
 
-        // دریافت پاسخ واقعی سرور؛ بدون no-cors
         var res = await fetch(url, {
             method: 'GET',
             cache: 'no-cache'
@@ -280,7 +288,6 @@ async function submitDepositWithdraw(e) {
             );
         }
 
-        // فقط پس از تأیید موفقیت سرور، ذخیره محلی انجام شود
         var localKey = 'sandogh_deposit_withdraw_' + userId;
         var localData = [];
 
@@ -297,7 +304,7 @@ async function submitDepositWithdraw(e) {
         localData.unshift({
             type: type,
             date: date,
-            amount: amount,
+            amount: amountNumber,
             method: method,
             salary: salary,
             installments: installments,
@@ -308,7 +315,7 @@ async function submitDepositWithdraw(e) {
         try {
             localStorage.setItem(localKey, JSON.stringify(localData));
         } catch (e) {
-            console.warn('ذخیره محلی درخواست انجام نشد:', e);
+            console.warn('ذخیره محلی انجام نشد:', e);
         }
 
         alert('✅ درخواست شما با موفقیت در سرور ثبت و برای شورا ارسال شد.');
@@ -319,10 +326,12 @@ async function submitDepositWithdraw(e) {
 
         alert('❌ ثبت درخواست ناموفق بود:\n' + err.message);
 
+    } finally {
         btn.disabled = false;
         btn.innerHTML = originalText;
     }
 }
+
 
 // ============================================================
 // 🆕 در معرض عموم قرار دادن توابع
