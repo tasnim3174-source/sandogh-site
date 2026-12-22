@@ -22,11 +22,18 @@ async function selectMenuItem(tab) {
     }
 }
 
+
 // ============================================================
 // باز کردن سرویس اسکریپتی
 // ============================================================
 async function openScriptService(tabName) {
-    if (window.LazyLoader && LazyLoader.SECTION_DEPS[tabName] && !LazyLoader.isLoaded(tabName)) {
+
+    // بارگذاری فایل موردنیاز بخش
+    if (
+        window.LazyLoader &&
+        LazyLoader.SECTION_DEPS[tabName] &&
+        !LazyLoader.isLoaded(tabName)
+    ) {
         try {
             await LazyLoader.ensureSectionLoaded(tabName);
         } catch (err) {
@@ -36,29 +43,132 @@ async function openScriptService(tabName) {
     }
 
     switch (tabName) {
+
         case 'club':
+
             if (typeof renderClubContent === 'function') {
-                if (typeof window.renderPage === 'function') window.renderPage('club');
-                else renderPage('club');
+
+                // نمایش پیام انتظار
+                if (window.LazyLoader) {
+                    LazyLoader.showSectionLoader(
+                        'در حال دریافت امتیازات و محصولات فروشگاه...'
+                    );
+                }
+
+                try {
+
+                    // ابتدا دریافت اطلاعات باشگاه
+                    if (typeof loadClubFromAdmin === 'function') {
+                        await loadClubFromAdmin();
+                    }
+
+                    // بعد از دریافت اطلاعات، صفحه نمایش داده شود
+                    if (typeof window.renderPage === 'function') {
+                        await window.renderPage('club');
+                    } else {
+                        await renderPage('club');
+                    }
+
+                } catch (err) {
+
+                    console.error('خطا در آماده‌سازی باشگاه:', err);
+
+                    alert('❌ دریافت اطلاعات باشگاه با مشکل مواجه شد.');
+
+                } finally {
+
+                    if (window.LazyLoader) {
+                        LazyLoader.hideSectionLoader();
+                    }
+                }
+
             } else {
                 alert('⚠️ بخش باشگاه مشتریان هنوز آماده نیست');
             }
+
             break;
+
         case 'quizzes':
-            if (typeof openQuizzes === 'function') openQuizzes();
-            else alert('⚠️ بخش مسابقات هنوز آماده نیست');
+
+            if (typeof openQuizzes === 'function') {
+                openQuizzes();
+            } else {
+                alert('⚠️ بخش مسابقات هنوز آماده نیست');
+            }
+
             break;
+
         case 'dailyReward':
-            if (typeof openDailyReward === 'function') openDailyReward();
-            else alert('⚠️ بخش پاداش روزانه هنوز آماده نیست');
+
+            if (typeof openDailyReward === 'function') {
+                openDailyReward();
+            } else {
+                alert('⚠️ بخش پاداش روزانه هنوز آماده نیست');
+            }
+
             break;
+
         case 'emailForm':
-            if (typeof openEmailForm === 'function') openEmailForm();
-            else alert('⚠️ فرم ایمیل هنوز آماده نیست');
+
+            if (typeof openEmailForm === 'function') {
+                openEmailForm();
+            } else {
+                alert('⚠️ فرم ایمیل هنوز آماده نیست');
+            }
+
             break;
-       case 'messaging':
-    console.log('📨 باز کردن پیام‌رسان...');
-    
+
+        case 'messaging':
+
+            console.log('📨 باز کردن پیام‌رسان...');
+
+            var isPWA =
+                window.matchMedia('(display-mode: standalone)').matches ||
+                window.navigator.standalone === true;
+
+            if (isPWA) {
+
+                console.log('📱 PWA detected - استفاده از iframe شناور');
+
+                if (typeof window.openMessagesWindow === 'function') {
+                    window.openMessagesWindow();
+                } else {
+                    alert('❌ پیام‌رسان در دسترس نیست');
+                }
+
+            } else {
+
+                console.log('🌐 Web - استفاده از پنجره جدید');
+
+                if (typeof window.openMessagesWindow === 'function') {
+                    window.openMessagesWindow();
+                } else {
+                    window.open('messages.html', '_blank');
+                }
+            }
+
+            return;
+
+        case 'survey':
+
+            if (typeof openSurvey === 'function') {
+                openSurvey();
+            } else {
+                alert('⚠️ نظرسنجی هنوز آماده نیست');
+            }
+
+            break;
+
+        default:
+
+            if (typeof window.renderPage === 'function') {
+                await window.renderPage(tabName);
+            } else {
+                await renderPage(tabName);
+            }
+    }
+}
+
     // 🆕 چک کن PWA هست یا وب
     var isPWA = window.matchMedia('(display-mode: standalone)').matches ||
                 window.navigator.standalone === true;
