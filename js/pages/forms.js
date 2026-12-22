@@ -13,6 +13,7 @@ function escapeHtml(str) {
     }).replace(/\n/g, '<br>');
 }
 
+
 function renderFormsContent() {
     return `
         <div class="info-box" style="background:linear-gradient(135deg,rgba(139,92,246,0.1),rgba(124,58,237,0.05));border:1px solid rgba(139,92,246,0.3);">
@@ -39,6 +40,15 @@ function renderFormsContent() {
                     <div style="font-size:0.75rem;color:var(--text-secondary);">ثبت و امضای الکترونیکی قرارداد</div>
                 </div>
 
+                <!-- درخواست وام -->
+                <div onclick="openLoanRequestModal()" style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);border-radius:16px;padding:16px;cursor:pointer;transition:all 0.3s;text-align:center;" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 8px 20px rgba(16,185,129,0.2)'" onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='none'">
+                    <div style="width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.5rem;color:#fff;">
+                        <i class="fas fa-hand-holding-usd"></i>
+                    </div>
+                    <div style="font-weight:800;color:var(--text-primary);font-size:0.95rem;margin-bottom:4px;">درخواست وام</div>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);">درخواست دریافت وام جدید</div>
+                </div>
+
                 <!-- فرم درخواست افتتاح حساب -->
                 <div onclick="openAccountOpeningForm()" style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3);border-radius:16px;padding:16px;cursor:pointer;transition:all 0.3s;text-align:center;" onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 8px 20px rgba(59,130,246,0.2)'" onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='none'">
                     <div style="width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,#3b82f6,#2563eb);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.5rem;color:#fff;">
@@ -57,7 +67,19 @@ function renderFormsContent() {
                     <div style="font-size:0.75rem;color:var(--text-secondary);">ثبت درخواست واریز یا برداشت وجه</div>
                 </div>
 
-                <!-- 🆕 جای فرم‌های بعدی -->
+                <!-- درخواست بستن حساب -->
+                <div style="background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.2);border-radius:16px;padding:16px;text-align:center;opacity:0.6;">
+                    <div style="width:50px;height:50px;border-radius:14px;background:rgba(239,68,68,0.1);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.5rem;color:#ef4444;">
+                        <i class="fas fa-user-times"></i>
+                    </div>
+                    <div style="font-weight:800;color:var(--text-primary);font-size:0.95rem;margin-bottom:4px;">درخواست بستن حساب</div>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);">به‌زودی</div>
+                    <button disabled style="width:100%;margin-top:10px;padding:9px;border:none;border-radius:8px;background:rgba(239,68,68,0.15);color:#ef4444;font-weight:700;cursor:not-allowed;font-family:inherit;">
+                        در حال ساخت
+                    </button>
+                </div>
+
+                <!-- جای فرم‌های بعدی -->
                 <div style="background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.1);border-radius:16px;padding:16px;text-align:center;opacity:0.5;">
                     <div style="width:50px;height:50px;border-radius:14px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.5rem;color:#9ca3af;">
                         <i class="fas fa-plus"></i>
@@ -70,6 +92,7 @@ function renderFormsContent() {
         </div>
     `;
 }
+
 
 // ============================================================
 // 🆕 فرم درخواست افتتاح حساب
