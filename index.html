@@ -887,18 +887,19 @@ function ldrFinish() {
     }
 
     // ============================================================
-    // ثبت کاربر واردشده
-    // ============================================================
-    currentUser = res.user;
+// ثبت کاربر واردشده
+// ============================================================
 
-    try {
-        localStorage.setItem('currentUser', JSON.stringify(currentUser));
-    } catch (e) {
-        console.warn('خطا در ذخیره کاربر:', e);
-    }
+currentUser = res.user;
 
-    saveRememberMe(res.username, res.password);
+try {
+    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+} catch (e) {
+    console.warn('خطا در ذخیره کاربر:', e);
+}
 
+// ذخیره فقط نام کاربری؛ بدون ذخیره رمز عبور
+saveRememberMe(res.username);
    
     // ============================================================
     // آماده‌سازی اطلاعات اولیه از پاسخ احراز هویت
