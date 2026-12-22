@@ -927,4 +927,3 @@ function openAdminPanel() {
 }
 
 window.openAdminPanel = openAdminPanel;
-```
