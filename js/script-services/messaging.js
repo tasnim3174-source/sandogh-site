@@ -9,6 +9,42 @@ window.__messagingState = window.__messagingState || {
     loading: false,
     lastFetch: 0
 };
+/* ─── ارسال درخواست احراز هویت‌شده به سرور ─── */
+async function messagingPost(action, extraParams) {
+    var session = window.__authSession;
+
+    if (!session || !session.username || !session.password) {
+        throw new Error('نشست ورود معتبر نیست؛ لطفاً دوباره وارد شوید.');
+    }
+
+    var params = Object.assign({}, extraParams || {});
+
+    params.action = action;
+    params.username = session.username;
+    params.password = session.password;
+
+    if (currentUser) {
+        params.user = currentUser.memberId ||
+                      currentUser.id ||
+                      currentUser.username ||
+                      session.username;
+    }
+
+    var response = await fetch(ADMIN_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(params),
+        cache: 'no-store'
+    });
+
+    if (!response.ok) {
+        throw new Error('خطای ارتباط با سرور: ' + response.status);
+    }
+
+    return await response.json();
+}
 
 /* ─── باز کردن منوی پیام‌رسانی ─── */
 function openMessagingMenu() {
@@ -184,6 +220,7 @@ async function sendMessageToCouncilUI() {
     if (!txt || !btn) return;
 
     var message = txt.value.trim();
+
     if (message.length < 5) {
         showSimpleToast('⚠️', 'خطا', 'پیام باید حداقل ۵ کاراکتر باشد', '#ef4444');
         return;
@@ -193,32 +230,40 @@ async function sendMessageToCouncilUI() {
     btn.innerHTML = '<span>⏳</span> در حال ارسال...';
 
     try {
-        var uid = currentUser.memberId || currentUser.username || '';
-        var uname = currentUser.firstName || currentUser.name || 'کاربر';
+        var uid = currentUser.memberId ||
+                  currentUser.username || '';
 
-        var url = ADMIN_URL + '?action=sendMessageToCouncil'
-            + '&user=' + encodeURIComponent(uid)
-            + '&name=' + encodeURIComponent(uname)
-            + '&message=' + encodeURIComponent(message);
+        var uname = currentUser.firstName ||
+                    currentUser.name || 'کاربر';
 
-        var res = await fetch(url, { cache: 'no-cache' });
-        var data = await res.json();
+        var data = await messagingPost('sendMessageToCouncil', {
+            user: uid,
+            name: uname,
+            message: message
+        });
 
-        if (data.ok) {
-            showSimpleToast('✅', 'ارسال شد', data.msg || 'پیام شما با موفقیت ارسال شد', '#10b981');
+        if (data && data.ok) {
+            showSimpleToast('✅', 'ارسال شد',
+                data.msg || 'پیام شما با موفقیت ارسال شد', '#10b981');
+
             txt.value = '';
-            document.getElementById('msgCharCount').textContent = '0';
+
+            var counter = document.getElementById('msgCharCount');
+            if (counter) counter.textContent = '0';
         } else {
-            showSimpleToast('❌', 'خطا', data.error || 'خطا در ارسال پیام', '#ef4444');
+            showSimpleToast('❌', 'خطا',
+                data.error || 'خطا در ارسال پیام', '#ef4444');
         }
+
     } catch (e) {
-        showSimpleToast('❌', 'خطای شبکه', 'لطفاً اتصال اینترنت خود را بررسی کنید', '#ef4444');
+        showSimpleToast('❌', 'خطا',
+            e.message || 'خطای شبکه', '#ef4444');
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<span>📤</span> ارسال به شورا';
     }
 }
-
+/* ─── لود پاسخ‌های من ─── */
 /* ─── لود پاسخ‌های من ─── */
 async function loadMyReplies() {
     var list = document.getElementById('msgRepliesList');
@@ -227,12 +272,13 @@ async function loadMyReplies() {
     list.innerHTML = '<div class="msg-empty">در حال بارگذاری...</div>';
 
     try {
-        var uid = currentUser.memberId || currentUser.username || '';
-        var url = ADMIN_URL + '?action=getMyReplies&user=' + encodeURIComponent(uid);
-        var res = await fetch(url, { cache: 'no-cache' });
-        var data = await res.json();
+        var data = await messagingPost('getMyReplies', {});
 
-        var replies = (data && data.replies) || [];
+        if (!data || data.ok === false) {
+            throw new Error(data.error || 'خطا در دریافت پاسخ‌ها');
+        }
+
+        var replies = data.replies || [];
         window.__messagingState.replies = replies;
 
         if (replies.length === 0) {
@@ -241,28 +287,37 @@ async function loadMyReplies() {
         }
 
         var html = '';
+
         replies.forEach(function(r) {
             var date = formatMsgDate(r.replyAt);
             var isNew = !r.seen;
+
             html += '<div class="msg-item' + (isNew ? ' msg-new' : '') + '">';
-            if (isNew) html += '<span class="msg-new-dot"></span>';
+
+            if (isNew) {
+                html += '<span class="msg-new-dot"></span>';
+            }
+
             html += '<div class="msg-item-date">📅 ' + date + '</div>';
             html += '<div class="msg-item-question"><b>پیام شما:</b><br>' + escapeHtml(r.message) + '</div>';
             html += '<div class="msg-item-answer"><b>✅ پاسخ شورا:</b><br>' + escapeHtml(r.reply) + '</div>';
             html += '</div>';
         });
+
         list.innerHTML = html;
 
-        // علامت‌گذاری به عنوان دیده‌شده
-        var uid2 = currentUser.memberId || currentUser.username || '';
-        fetch(ADMIN_URL + '?action=markRepliesSeen&user=' + encodeURIComponent(uid2), { cache: 'no-cache' })
-            .then(function() { updateInboxBadge(); });
+        // علامت‌گذاری پاسخ‌ها به‌عنوان دیده‌شده
+        await messagingPost('markRepliesSeen', {});
+        await updateInboxBadge();
 
     } catch (e) {
-        list.innerHTML = '<div class="msg-empty">❌ خطا در بارگذاری</div>';
+        console.error('خطا در دریافت پاسخ‌ها:', e);
+        list.innerHTML = '<div class="msg-empty">❌ ' +
+            escapeHtml(e.message || 'خطا در بارگذاری پاسخ‌ها') +
+            '</div>';
     }
 }
-
+/* ─── لود پیام‌های اعضا (فقط شورا) ─── */
 /* ─── لود پیام‌های اعضا (فقط شورا) ─── */
 async function loadCouncilMessages() {
     var list = document.getElementById('msgCouncilList');
@@ -271,11 +326,13 @@ async function loadCouncilMessages() {
     list.innerHTML = '<div class="msg-empty">در حال بارگذاری...</div>';
 
     try {
-        var url = ADMIN_URL + '?action=getCouncilMessages&key=admin12345';
-        var res = await fetch(url, { cache: 'no-cache' });
-        var data = await res.json();
+        var data = await messagingPost('getCouncilMessages', {});
 
-        var messages = (data && data.messages) || [];
+        if (!data || data.ok === false) {
+            throw new Error(data.error || 'دسترسی به پیام‌های شورا امکان‌پذیر نیست');
+        }
+
+        var messages = data.messages || [];
 
         if (messages.length === 0) {
             list.innerHTML = '<div class="msg-empty">📭 هیچ پیامی دریافت نشده</div>';
@@ -283,41 +340,60 @@ async function loadCouncilMessages() {
         }
 
         var html = '';
+
         messages.forEach(function(m) {
             var date = formatMsgDate(m.timestamp);
-            var status = m.status === 'answered' ? '✅ پاسخ داده شده' : '⏳ در انتظار پاسخ';
-            var statusClass = m.status === 'answered' ? 'msg-status-done' : 'msg-status-pending';
+            var status = m.status === 'answered'
+                ? '✅ پاسخ داده شده'
+                : '⏳ در انتظار پاسخ';
+
+            var statusClass = m.status === 'answered'
+                ? 'msg-status-done'
+                : 'msg-status-pending';
 
             html += '<div class="msg-council-item">';
             html += '<div class="msg-council-head">';
             html += '<div><b>👤 ' + escapeHtml(m.name || 'ناشناس') + '</b>';
-            html += '<span class="msg-council-uid"> (' + escapeHtml(m.user || '') + ')</span></div>';
+            html += '<span class="msg-council-uid"> (' +
+                escapeHtml(m.user || '') + ')</span></div>';
             html += '<div class="msg-council-date">' + date + '</div>';
             html += '</div>';
-            html += '<div class="msg-council-text">' + escapeHtml(m.message) + '</div>';
+
+            html += '<div class="msg-council-text">' +
+                escapeHtml(m.message) + '</div>';
 
             if (m.reply) {
-                html += '<div class="msg-council-reply"><b>پاسخ شما:</b> ' + escapeHtml(m.reply) + '</div>';
+                html += '<div class="msg-council-reply"><b>پاسخ شما:</b> ' +
+                    escapeHtml(m.reply) + '</div>';
             }
 
             html += '<div class="msg-council-footer">';
             html += '<span class="' + statusClass + '">' + status + '</span>';
+
             if (m.status !== 'answered') {
-                html += '<button class="msg-reply-btn" onclick="openReplyBox(\'' + m.id + '\')">✍️ پاسخ دادن</button>';
+                html += '<button class="msg-reply-btn" onclick="openReplyBox(\'' +
+                    escapeHtml(m.id) + '\')">✍️ پاسخ دادن</button>';
             }
+
             html += '</div>';
 
-            html += '<div class="msg-reply-box" id="replyBox_' + m.id + '" style="display:none">';
+            html += '<div class="msg-reply-box" id="replyBox_' +
+                escapeHtml(m.id) + '" style="display:none">';
             html += '<textarea placeholder="پاسخ خود را بنویسید..."></textarea>';
-            html += '<button onclick="submitReply(\'' + m.id + '\')">ارسال پاسخ</button>';
+            html += '<button onclick="submitReply(\'' +
+                escapeHtml(m.id) + '\')">ارسال پاسخ</button>';
             html += '</div>';
 
             html += '</div>';
         });
+
         list.innerHTML = html;
 
     } catch (e) {
-        list.innerHTML = '<div class="msg-empty">❌ خطا در بارگذاری</div>';
+        console.error('خطا در دریافت پیام‌های شورا:', e);
+        list.innerHTML = '<div class="msg-empty">❌ ' +
+            escapeHtml(e.message || 'خطا در بارگذاری پیام‌ها') +
+            '</div>';
     }
 }
 
@@ -328,11 +404,13 @@ function openReplyBox(id) {
 }
 
 /* ─── ارسال پاسخ (شورا) ─── */
+/* ─── ارسال پاسخ (شورا) ─── */
 async function submitReply(messageId) {
     var box = document.getElementById('replyBox_' + messageId);
     if (!box) return;
+
     var txt = box.querySelector('textarea');
-    var reply = txt.value.trim();
+    var reply = txt ? txt.value.trim() : '';
 
     if (reply.length < 3) {
         showSimpleToast('⚠️', 'خطا', 'پاسخ باید حداقل ۳ کاراکتر باشد', '#ef4444');
@@ -340,40 +418,46 @@ async function submitReply(messageId) {
     }
 
     try {
-        var url = ADMIN_URL + '?action=replyToMember'
-            + '&key=admin12345'
-            + '&messageId=' + encodeURIComponent(messageId)
-            + '&reply=' + encodeURIComponent(reply)
-            + '&replyBy=' + encodeURIComponent(currentUser.firstName || 'شورا');
+        var data = await messagingPost('replyToMember', {
+            messageId: messageId,
+            reply: reply,
+            replyBy: currentUser.firstName || 'شورا'
+        });
 
-        var res = await fetch(url, { cache: 'no-cache' });
-        var data = await res.json();
-
-        if (data.ok) {
+        if (data && data.ok) {
             showSimpleToast('✅', 'ارسال شد', 'پاسخ شما ثبت شد', '#10b981');
-            loadCouncilMessages();
+            await loadCouncilMessages();
         } else {
-            showSimpleToast('❌', 'خطا', data.error || 'خطا در ارسال', '#ef4444');
+            showSimpleToast('❌', 'خطا',
+                data.error || 'خطا در ارسال پاسخ', '#ef4444');
         }
+
     } catch (e) {
-        showSimpleToast('❌', 'خطا', 'خطای شبکه', '#ef4444');
+        showSimpleToast('❌', 'خطا',
+            e.message || 'خطای شبکه', '#ef4444');
     }
 }
-
 /* ─── آپدیت بج پاسخ‌های خوانده‌نشده ─── */
 async function updateInboxBadge() {
     try {
-        var uid = currentUser.memberId || currentUser.username || '';
-        var res = await fetch(ADMIN_URL + '?action=getUnreadCount&user=' + encodeURIComponent(uid), { cache: 'no-cache' });
-        var data = await res.json();
+        var data = await messagingPost('getUnreadCount', {});
+
+        if (!data || data.ok === false) {
+            throw new Error(data.error || 'خطا در دریافت تعداد پیام‌ها');
+        }
+
         var badge = document.getElementById('msgInboxBadge');
-        if (badge && data && data.count > 0) {
+
+        if (badge && Number(data.count) > 0) {
             badge.textContent = data.count;
             badge.style.display = 'inline-block';
         } else if (badge) {
             badge.style.display = 'none';
         }
-    } catch (e) {}
+
+    } catch (e) {
+        console.error('خطا در بروزرسانی نشان پیام‌ها:', e);
+    }
 }
 
 /* ─── توابع کمکی ─── */
