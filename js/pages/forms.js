@@ -207,10 +207,11 @@ function setTxType(type) {
     }
 }
 
+
 async function submitDepositWithdraw(e) {
-    var btn = e.target;
+    var btn = e.currentTarget || e.target;
     var originalText = btn.innerHTML;
-    
+
     var type = document.getElementById('txType').value;
     var date = document.getElementById('txDate').value.trim();
     var amount = document.getElementById('txAmount').value.trim();
@@ -218,22 +219,39 @@ async function submitDepositWithdraw(e) {
     var salary = document.getElementById('txSalary').value.trim();
     var installments = document.getElementById('txInstallments').value.trim();
     var desc = document.getElementById('txDesc').value.trim();
-    
-    if (!date || !amount) {
-        alert('⚠️ لطفاً تاریخ و مبلغ را وارد کنید.');
+
+    if (!date || !amount || Number(amount) <= 0) {
+        alert('⚠️ لطفاً تاریخ و مبلغ معتبر وارد کنید.');
         return;
     }
-    
+
+    var member = members.find(
+        m => String(m.id) === String(currentUser.memberId)
+    ) || {};
+
+    var accountNumber = String(
+        member.accountNumber || currentUser.accountNumber || ''
+    ).trim();
+
+    var userId = String(
+        member.id || accountNumber || currentUser.username || ''
+    ).trim();
+
+    if (!userId || !accountNumber) {
+        alert('❌ اطلاعات شناسه کاربر یا شماره حساب کامل نیست.');
+        return;
+    }
+
     btn.disabled = true;
     btn.innerHTML = '⏳ در حال ارسال...';
-    
-    var member = members.find(m => String(m.id) === String(currentUser.memberId)) || {};
-    
+
     try {
         var url = ADMIN_URL + '?action=submitDepositWithdraw'
-            + '&user=' + encodeURIComponent(member.id || member.accountNumber || currentUser.username)
-            + '&name=' + encodeURIComponent(member.firstName || currentUser.firstName || '')
-            + '&accountNumber=' + encodeURIComponent(member.accountNumber || '')
+            + '&user=' + encodeURIComponent(userId)
+            + '&name=' + encodeURIComponent(
+                member.firstName || currentUser.firstName || ''
+            )
+            + '&accountNumber=' + encodeURIComponent(accountNumber)
             + '&type=' + encodeURIComponent(type)
             + '&date=' + encodeURIComponent(date)
             + '&amount=' + encodeURIComponent(amount)
@@ -241,16 +259,41 @@ async function submitDepositWithdraw(e) {
             + '&salary=' + encodeURIComponent(salary)
             + '&installments=' + encodeURIComponent(installments)
             + '&description=' + encodeURIComponent(desc);
-        
-        var res = await fetch(url, { cache: 'no-cache', mode: 'no-cors' });
-        
-        // ذخیره در حافظه محلی
-        var localKey = 'sandogh_deposit_withdraw_' + (member.id || member.accountNumber);
+
+        // دریافت پاسخ واقعی سرور؛ بدون no-cors
+        var res = await fetch(url, {
+            method: 'GET',
+            cache: 'no-cache'
+        });
+
+        if (!res.ok) {
+            throw new Error('ارتباط با سرور ناموفق بود.');
+        }
+
+        var data = await res.json();
+
+        if (!data || data.ok !== true) {
+            throw new Error(
+                data && data.error
+                    ? data.error
+                    : 'ثبت درخواست در سرور انجام نشد.'
+            );
+        }
+
+        // فقط پس از تأیید موفقیت سرور، ذخیره محلی انجام شود
+        var localKey = 'sandogh_deposit_withdraw_' + userId;
         var localData = [];
+
         try {
-            localData = JSON.parse(localStorage.getItem(localKey) || '[]');
-        } catch(e) {}
-        
+            localData = JSON.parse(
+                localStorage.getItem(localKey) || '[]'
+            );
+
+            if (!Array.isArray(localData)) localData = [];
+        } catch (e) {
+            localData = [];
+        }
+
         localData.unshift({
             type: type,
             date: date,
@@ -261,15 +304,21 @@ async function submitDepositWithdraw(e) {
             description: desc,
             timestamp: new Date().toISOString()
         });
+
         try {
             localStorage.setItem(localKey, JSON.stringify(localData));
-        } catch(e) {}
-        
-        alert('✅ فرم شما با موفقیت ثبت و برای شورا ارسال شد.');
+        } catch (e) {
+            console.warn('ذخیره محلی درخواست انجام نشد:', e);
+        }
+
+        alert('✅ درخواست شما با موفقیت در سرور ثبت و برای شورا ارسال شد.');
         closeDepositWithdrawModal();
-        
-    } catch(err) {
-        alert('❌ خطا در ثبت: ' + err.message);
+
+    } catch (err) {
+        console.error('submitDepositWithdraw error:', err);
+
+        alert('❌ ثبت درخواست ناموفق بود:\n' + err.message);
+
         btn.disabled = false;
         btn.innerHTML = originalText;
     }
