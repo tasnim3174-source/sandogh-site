@@ -39,13 +39,38 @@ function handleLogoutFromNav() {
 }
 
 // ===== توابع امتیازدهی =====
-function awardDailyLogin(user) {
-    if (!user || !user.memberId) return;
+async function awardDailyLogin(user) {
+    if (!user || !user.memberId) {
+        throw new Error('شناسه عضو موجود نیست');
+    }
+
     var today = new Date().toISOString().split('T')[0];
-    fetch(ADMIN_URL + '?action=addPoints&user=' + encodeURIComponent(user.memberId) + '&reason=' + encodeURIComponent('ورود روزانه') + '&points=1&uniqueKey=daily_' + today + '_' + user.memberId)
-        .then(function(r) { return r.json(); })
-        .then(function(d) { console.log('📥 ورود روزانه:', JSON.stringify(d)); })
-        .catch(function() {});
+
+    var url = ADMIN_URL + '?action=addPoints'
+        + '&user=' + encodeURIComponent(user.memberId)
+        + '&reason=' + encodeURIComponent('ورود روزانه')
+        + '&points=1'
+        + '&uniqueKey=' + encodeURIComponent(
+            'daily_' + today + '_' + user.memberId
+        );
+
+    var response = await fetch(url, { cache: 'no-cache' });
+
+    if (!response.ok) {
+        throw new Error('ارتباط با اسکریپت ناموفق بود');
+    }
+
+    var result = await response.json();
+
+    if (result && (
+        result.ok === false ||
+        result.success === false ||
+        result.error
+    )) {
+        throw new Error(result.error || 'ثبت پاداش ناموفق بود');
+    }
+
+    return result;
 }
 
 function awardBirthday(user, data) {
