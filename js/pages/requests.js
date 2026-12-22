@@ -35,41 +35,7 @@ function renderRequestsContent() {
         <div id="reqSmsPanel">
             <div class="dashboard-section" style="border-right-color:var(--gold-color);background:linear-gradient(135deg,rgba(245,158,11,0.06),rgba(217,119,6,0.06));">
                 
-                <!-- کارت‌های سیستمی -->
-                <div style="margin-bottom:16px;">
-                    <div style="font-weight:900;color:var(--text-primary);font-size:0.95rem;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
-                        <i class="fas fa-cogs" style="color:#3b82f6;"></i>
-                        درخواست‌های سیستمی
-                    </div>
-
-                    <!-- درخواست وام -->
-                    <div style="background:var(--bg-secondary);border-radius:12px;padding:14px;margin-bottom:10px;border-right:4px solid #10b981;">
-                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                            <i class="fas fa-hand-holding-usd" style="font-size:1.5rem;color:#10b981;"></i>
-                            <div style="flex:1;">
-                                <div style="font-weight:800;color:var(--text-primary);font-size:0.9rem;">🏦 درخواست وام</div>
-                                <div style="font-size:0.7rem;color:var(--text-secondary);">درخواست دریافت وام جدید</div>
-                            </div>
-                        </div>
-                        <button onclick="openLoanRequestModal()" style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:800;cursor:pointer;font-family:tahoma;font-size:0.85rem;">
-                            📝 ثبت درخواست وام
-                        </button>
-                    </div>
-
-                    <!-- بستن حساب -->
-                    <div style="background:var(--bg-secondary);border-radius:12px;padding:14px;margin-bottom:10px;border-right:4px solid #ef4444;opacity:0.6;">
-                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                            <i class="fas fa-user-slash" style="font-size:1.5rem;color:#ef4444;"></i>
-                            <div style="flex:1;">
-                                <div style="font-weight:800;color:var(--text-primary);font-size:0.9rem;">🚫 درخواست بستن حساب</div>
-                                <div style="font-size:0.7rem;color:var(--text-secondary);">🚧 به‌زودی</div>
-                            </div>
-                        </div>
-                        <button disabled style="width:100%;padding:10px;border:none;border-radius:10px;background:#666;color:#fff;font-weight:800;cursor:not-allowed;font-family:tahoma;font-size:0.85rem;">
-                            🚧 در حال ساخت
-                        </button>
-                    </div>
-
+               
                           <!-- هدر و لیست درخواست‌های پیامکی -->
                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding-top:12px;border-top:1px solid var(--border-color);">
                     <i class="fas fa-info-circle" style="font-size:1.5rem;color:var(--gold-color);"></i>
