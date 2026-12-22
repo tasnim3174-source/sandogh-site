@@ -1,4 +1,3 @@
-```javascript
 /* ============================================================
    صندوق اتحاد - منوی اصلی
    نسخه: 3.3 - اصلاح خطای نحوی و پیام‌رسان
@@ -158,19 +157,66 @@ async function openScriptService(tabName) {
 function showSectionLoading(title) {
     var contentArea = document.getElementById('contentArea');
 
-    if (contentArea) {
-        contentArea.style.display = 'block';
-        contentArea.innerHTML = `
-            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;text-align:center;animation:fadeIn 0.3s ease;">
-                <div style="width:60px;height:60px;border:5px solid rgba(245,158,11,0.15);border-top-color:#f59e0b;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:20px;box-shadow:0 0 20px rgba(245,158,11,0.3);"></div>
-                <div style="font-size:1.3rem;font-weight:900;color:#ffc94d;margin-bottom:8px;">${title}</div>
-                <div style="font-size:0.85rem;color:#9ca3af;">در حال آماده‌سازی بخش...</div>
-            </div>
-            <style>
-                @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-                @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-            </style>
-        `;
+    if (!contentArea) return;
+
+    contentArea.style.display = 'block';
+    contentArea.innerHTML = '';
+
+    var wrapper = document.createElement('div');
+    wrapper.style.cssText =
+        'display:flex;' +
+        'flex-direction:column;' +
+        'align-items:center;' +
+        'justify-content:center;' +
+        'height:60vh;' +
+        'text-align:center;' +
+        'animation:fadeIn 0.3s ease;';
+
+    var spinner = document.createElement('div');
+    spinner.style.cssText =
+        'width:60px;' +
+        'height:60px;' +
+        'border:5px solid rgba(245,158,11,0.15);' +
+        'border-top-color:#f59e0b;' +
+        'border-radius:50%;' +
+        'animation:spin 1s linear infinite;' +
+        'margin-bottom:20px;' +
+        'box-shadow:0 0 20px rgba(245,158,11,0.3);';
+
+    var titleElement = document.createElement('div');
+    titleElement.textContent = title || 'لطفاً صبر کنید';
+    titleElement.style.cssText =
+        'font-size:1.3rem;' +
+        'font-weight:900;' +
+        'color:#ffc94d;' +
+        'margin-bottom:8px;';
+
+    var message = document.createElement('div');
+    message.textContent = 'در حال آماده‌سازی بخش...';
+    message.style.cssText =
+        'font-size:0.85rem;' +
+        'color:#9ca3af;';
+
+    wrapper.appendChild(spinner);
+    wrapper.appendChild(titleElement);
+    wrapper.appendChild(message);
+
+    contentArea.appendChild(wrapper);
+
+    if (!document.getElementById('section-loading-style')) {
+        var style = document.createElement('style');
+        style.id = 'section-loading-style';
+        style.textContent =
+            '@keyframes spin {' +
+            '0% { transform: rotate(0deg); }' +
+            '100% { transform: rotate(360deg); }' +
+            '}' +
+            '@keyframes fadeIn {' +
+            'from { opacity: 0; }' +
+            'to { opacity: 1; }' +
+            '}';
+
+        document.head.appendChild(style);
     }
 }
 
