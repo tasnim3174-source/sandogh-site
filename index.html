@@ -906,10 +906,10 @@ function ldrFinish() {
     // ============================================================
     currentUser = res.user;
 
-   // دریافت اعضای خانواده فقط از پاسخ احراز هویت data1
-var familyAccounts = Array.isArray(res.familyAccounts)
-    ? res.familyAccounts
-    : [];
+ var familyAccounts = (
+    res.data &&
+    Array.isArray(res.data.members)
+) ? res.data.members : [];
 
 members = familyAccounts;
 
