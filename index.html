@@ -1092,75 +1092,344 @@ function showLoaderAnimation() {
         }
     }
 
-    function renderPage(page) {
-        const content = document.getElementById('contentArea');
-        if (!content) return;
-        
-        if (window.LazyLoader && page !== 'menu' && page !== 'profile' && LazyLoader.SECTION_DEPS[page] && !LazyLoader.isLoaded(page)) {
-            LazyLoader.ensureSectionLoaded(page).then(function() {
-                _renderPageNow(page, content);
-            }).catch(function(err) {
-                content.innerHTML = '<div class="info-box">❌ خطا: ' + err.message + '</div>';
-            });
+    
+    // ============================================================
+    // بارگذاری اطلاعات کامل فقط هنگام نیاز
+    // ============================================================
+
+    async function ensureFullDataReady() {
+
+        if (window.__dataReady && window.__fullMembers) {
             return;
         }
-        _renderPageNow(page, content);
+
+        if (window.__fullDataReadyPromise) {
+            return window.__fullDataReadyPromise;
+        }
+
+        window.__fullDataReadyPromise = (async function () {
+
+            console.log('📥 دریافت اطلاعات کامل اعضا و تراکنش‌ها...');
+
+            if (typeof loadMainDataWithCache !== 'function') {
+                throw new Error('تابع بارگذاری اطلاعات اصلی پیدا نشد');
+            }
+
+            const data = await loadMainDataWithCache();
+
+            if (
+                !data ||
+                !Array.isArray(data.members) ||
+                !Array.isArray(data.transactions) ||
+                !Array.isArray(data.users)
+            ) {
+                throw new Error('اطلاعات کامل دریافتی معتبر نیست');
+            }
+
+            const account = String(
+                currentUser.accountNumber || ''
+            ).trim();
+
+            const activeMember = data.members.find(function (m) {
+                return String(m.accountNumber || '').trim() === account;
+            });
+
+            if (!activeMember) {
+                throw new Error('حساب کاربر در اطلاعات کامل پیدا نشد');
+            }
+
+            // اتصال اطلاعات کامل به متغیرهای اصلی سایت
+            members = data.members;
+            transactions = data.transactions;
+            users = data.users;
+
+            // هماهنگ‌سازی شناسه کاربر فعال
+            currentUser.memberId = activeMember.id;
+
+            // ساخت ارتباط تراکنش‌ها با اعضا
+            transactionsByMember = new Map();
+
+            const accountMap = new Map();
+
+            members.forEach(function (m) {
+                accountMap.set(
+                    String(m.accountNumber || '').trim(),
+                    String(m.id)
+                );
+            });
+
+            transactions.forEach(function (tx) {
+
+                const memberId = String(
+                    tx._memberId ||
+                    accountMap.get(
+                        String(tx['شماره حساب'] || '').trim()
+                    ) ||
+                    ''
+                );
+
+                if (!memberId) return;
+
+                if (!transactionsByMember.has(memberId)) {
+                    transactionsByMember.set(memberId, []);
+                }
+
+                transactionsByMember.get(memberId).push(tx);
+            });
+
+            // نگهداری نسخه کامل اطلاعات
+            window.__fullMembers = members;
+            window.__fullTransactions = transactions;
+            window.__fullUsers = users;
+
+            window.__dataReady = true;
+
+            try {
+                localStorage.setItem(
+                    'currentUser',
+                    JSON.stringify(currentUser)
+                );
+            } catch (e) {
+                console.warn('خطا در ذخیره کاربر:', e);
+            }
+
+            console.log('✅ اطلاعات کامل متصل شد');
+            console.log('👥 تعداد اعضا:', members.length);
+            console.log('📊 تعداد تراکنش‌ها:', transactions.length);
+            console.log(
+                '📁 تراکنش‌های حساب فعال:',
+                transactionsByMember.get(String(activeMember.id))?.length || 0
+            );
+
+        })();
+
+        try {
+            await window.__fullDataReadyPromise;
+        } catch (error) {
+            window.__fullDataReadyPromise = null;
+            throw error;
+        }
     }
+
+    // ============================================================
+    // نمایش صفحات
+    // ============================================================
+
+    async function renderPage(page) {
+
+        const content = document.getElementById('contentArea');
+        if (!content) return;
+
+        try {
+
+            // دریافت اطلاعات کامل برای بخش‌های وابسته
+            if (
+                page === 'profile' ||
+                page === 'dashboard' ||
+                page === 'sms'
+            ) {
+                await ensureFullDataReady();
+            }
+
+            // بارگذاری فایل‌های موردنیاز هر بخش
+            if (
+                window.LazyLoader &&
+                page !== 'menu' &&
+                page !== 'profile' &&
+                LazyLoader.SECTION_DEPS[page] &&
+                !LazyLoader.isLoaded(page)
+            ) {
+                await LazyLoader.ensureSectionLoaded(page);
+            }
+
+            _renderPageNow(page, content);
+
+        } catch (err) {
+
+            console.error('❌ خطا در آماده‌سازی بخش:', err);
+
+            content.style.display = 'block';
+
+            content.innerHTML =
+                '<div class="info-box">❌ خطا: ' +
+                String(err.message || err) +
+                '</div>';
+        }
+    }
+
+    // ============================================================
+    // اجرای نمایش صفحه
+    // ============================================================
 
     function _renderPageNow(page, content) {
+
         if (page === 'menu') {
+
             content.style.display = 'none';
             content.style.height = '0';
+
             renderMenuPage(content);
+
         } else {
+
             content.style.display = 'block';
             content.style.minHeight = 'calc(100vh - 200px)';
+
             var hdr = document.getElementById('mainHeader');
+
             if (hdr) hdr.style.display = 'none';
+
             renderContentPage(page, content);
         }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
     }
 
-        function renderContentPage(page, content) {
+    // ============================================================
+    // انتخاب محتوای صفحه
+    // ============================================================
+
+    function renderContentPage(page, content) {
+
         let pageContent = '';
+
         switch (page) {
-            case 'profile':     pageContent = (typeof renderProfileContent === 'function') ? renderProfileContent() : '<div>خطا</div>'; break;
-            case 'dashboard':   pageContent = (typeof renderDashboardContent === 'function') ? renderDashboardContent() : '<div>خطا</div>'; break;
-            case 'sms':         pageContent = (typeof renderSmsContent === 'function') ? renderSmsContent() : '<div>خطا</div>'; break;
-            case 'club':        pageContent = (typeof renderClubContent === 'function') ? renderClubContent() : '<div>خطا</div>'; break;
-            case 'family':      pageContent = (typeof renderFamilyContent === 'function') ? renderFamilyContent() : '<div>خطا</div>'; break;
-            case 'familyInfo':  pageContent = (typeof renderFamilyInfoContent === 'function') ? renderFamilyInfoContent() : '<div>خطا</div>'; break;
-            case 'access':      pageContent = (typeof renderAccessContent === 'function') ? renderAccessContent() : '<div>خطا</div>'; break;
-            case 'infoStats':   pageContent = (typeof renderInfoStatsContent === 'function') ? renderInfoStatsContent() : '<div>خطا</div>'; break;
-            case 'manageCoins': pageContent = (typeof renderManageCoinsContent === 'function') ? renderManageCoinsContent() : '<div>خطا</div>'; break;
-            case 'reports':     pageContent = (typeof renderReportsContent === 'function') ? renderReportsContent() : '<div>خطا</div>'; break;
-            case 'requests':    pageContent = (typeof renderRequestsContent === 'function') ? renderRequestsContent() : '<div>خطا</div>'; break;
-            case 'support':     pageContent = (typeof renderSupportContent === 'function') ? renderSupportContent() : '<div>خطا</div>'; break;
-            case 'forms':       pageContent = (typeof renderFormsContent === 'function') ? renderFormsContent() : '<div>خطا</div>'; break;
-            default:            pageContent = '<div class="info-box">❌ بخش یافت نشد</div>';
+
+            case 'profile':
+                pageContent = (typeof renderProfileContent === 'function')
+                    ? renderProfileContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'dashboard':
+                pageContent = (typeof renderDashboardContent === 'function')
+                    ? renderDashboardContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'sms':
+                pageContent = (typeof renderSmsContent === 'function')
+                    ? renderSmsContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'club':
+                pageContent = (typeof renderClubContent === 'function')
+                    ? renderClubContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'family':
+                pageContent = (typeof renderFamilyContent === 'function')
+                    ? renderFamilyContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'familyInfo':
+                pageContent = (typeof renderFamilyInfoContent === 'function')
+                    ? renderFamilyInfoContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'access':
+                pageContent = (typeof renderAccessContent === 'function')
+                    ? renderAccessContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'infoStats':
+                pageContent = (typeof renderInfoStatsContent === 'function')
+                    ? renderInfoStatsContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'manageCoins':
+                pageContent = (typeof renderManageCoinsContent === 'function')
+                    ? renderManageCoinsContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'reports':
+                pageContent = (typeof renderReportsContent === 'function')
+                    ? renderReportsContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'requests':
+                pageContent = (typeof renderRequestsContent === 'function')
+                    ? renderRequestsContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'support':
+                pageContent = (typeof renderSupportContent === 'function')
+                    ? renderSupportContent()
+                    : '<div>خطا</div>';
+                break;
+
+            case 'forms':
+                pageContent = (typeof renderFormsContent === 'function')
+                    ? renderFormsContent()
+                    : '<div>خطا</div>';
+                break;
+
+            default:
+                pageContent = '<div class="info-box">❌ بخش یافت نشد</div>';
         }
+
         content.innerHTML = pageContent;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
     }
+
+    // ============================================================
+    // ثبت توابع عمومی
+    // ============================================================
 
     window.renderPage = renderPage;
     window.renderContentPage = renderContentPage;
 
-    document.addEventListener('DOMContentLoaded', function() {
-        if (typeof loadRememberMe === 'function') loadRememberMe();
-        if (typeof checkMaintenance === 'function') checkMaintenance();
+    // ============================================================
+    // آماده‌سازی اولیه سایت
+    // ============================================================
+
+    document.addEventListener('DOMContentLoaded', function () {
+
+        if (typeof loadRememberMe === 'function') {
+            loadRememberMe();
+        }
+
+        if (typeof checkMaintenance === 'function') {
+            checkMaintenance();
+        }
     });
 
+    // ============================================================
+    // درخواست تغییر رمز عبور
+    // ============================================================
+
     function sendPasswordChangeSms() {
+
         var FUND_PHONE = '09138944709';
-        if (!confirm('🔐 درخواست تغییر رمز عبور؟')) return;
+
+        if (!confirm('🔐 درخواست تغییر رمز عبور؟')) {
+            return;
+        }
+
         window.location.href = 'sms:' + FUND_PHONE;
     }
+
     window.sendPasswordChangeSms = sendPasswordChangeSms;
 
     console.log('✅ سیستم صندوق اتحاد بارگذاری شد');
     </script>
+
     <!-- 🆕 پنجره شناور پیام‌رسان -->
 <div id="messagesOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:99999;backdrop-filter:blur(4px);">
     <div id="messagesWindow" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);width:90%;max-width:500px;height:85vh;max-height:700px;background:#1a1a2e;border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,0.7);border:2px solid rgba(139,92,246,0.4);display:flex;flex-direction:column;animation:msgOpen 0.3s ease;">
