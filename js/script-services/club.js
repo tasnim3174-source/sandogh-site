@@ -5,10 +5,12 @@
    اصلاح بارگذاری اولیه، تاریخچه و نمایش اطلاعات
    ============================================================ */
 
-async function loadClubFromAdmin() {
-    if (!currentUser || !currentUser.memberId) return;
 
-    const memberId = String(currentUser.memberId);
+async function loadClubFromAdmin() {
+    if (!currentUser || !currentUser.accountNumber) return;
+
+    // شماره حساب، شناسه ثبت‌شده در سوابق امتیازات است
+    const memberId = String(currentUser.accountNumber);
 
     try {
         const response = await fetch(
@@ -37,12 +39,12 @@ async function loadClubFromAdmin() {
             }, 0);
 
             localStorage.setItem(
-                'sandogh_coins_' + memberId,
+                'sandogh_coins_' + currentUser.memberId,
                 String(userCoins)
             );
 
             localStorage.setItem(
-                'sandogh_coinHistory_' + memberId,
+                'sandogh_coinHistory_' + currentUser.memberId,
                 JSON.stringify(coinHistory)
             );
         }
@@ -51,6 +53,26 @@ async function loadClubFromAdmin() {
         console.error('خطا در دریافت امتیازات باشگاه:', e);
         throw e;
     }
+
+    try {
+        const response = await fetch(
+            SHOP_URL + '?action=getShopProducts&_=' + Date.now(),
+            { cache: 'no-store' }
+        );
+
+        if (!response.ok) throw new Error('خطا در دریافت فروشگاه');
+
+        const data = await response.json();
+
+        if (data && Array.isArray(data.products)) {
+            window.SHOP_PRODUCTS = data.products;
+        }
+
+    } catch (e) {
+        console.error('خطا در دریافت محصولات فروشگاه:', e);
+        throw e;
+    }
+}
 
     try {
         const response = await fetch(
