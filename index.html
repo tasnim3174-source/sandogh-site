@@ -1244,8 +1244,18 @@ function showLoaderAnimation() {
 if (page === 'club' && typeof loadClubFromAdmin === 'function') {
     await loadClubFromAdmin();
 }
-            _renderPageNow(page, content);
+            // دریافت اطلاعات باشگاه قبل از نمایش
+            if (page === 'club') {
+                console.log('⏳ در حال دریافت اطلاعات باشگاه...');
+                await loadClubFromAdmin();
+                console.log('✅ اطلاعات باشگاه آماده شد:', {
+                    coins: userCoins,
+                    products: window.SHOP_PRODUCTS?.length,
+                    history: coinHistory?.length
+                });
+            }
 
+            _renderPageNow(page, content);
         } catch (err) {
 
             console.error('❌ خطا در آماده‌سازی بخش:', err);
