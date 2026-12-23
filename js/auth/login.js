@@ -284,7 +284,8 @@ async function handleLogin() {
 // نگهداری موقت اطلاعات احراز هویت فقط در حافظه نشست
 window.__authSession = {
     username: username,
-    password: password
+    password: password,
+    createdAt: Date.now()
 };
         // رمز از حافظه ورودی پاک شود
         if (passwordInput) passwordInput.value = '';
