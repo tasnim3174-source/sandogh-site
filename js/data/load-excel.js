@@ -823,31 +823,106 @@ async function loadMainData() {
 
     const data1 = data1Result.data;
 
-    // ----------------------------------------------------
+      // ----------------------------------------------------
     // 2. اعضا فقط از data1.xlsx
-    // parseOneExcelFile قبلاً بزرگ‌ترین ID هر حساب را انتخاب کرده است.
-    // در این مرحله هیچ عضوی از data.json.gz اضافه نمی‌شود.
+    // انتخاب آخرین اطلاعات هر حساب بر اساس بزرگ‌ترین ID
     // ----------------------------------------------------
 
     const combinedMembers = data1.members.map((member, index) => {
         const cleanMember = {...member};
 
+        // شناسه داخلی یکتا
         cleanMember.id = index + 1;
 
-        // شناسه مقایسه‌ای داخلی پس از انتخاب آخرین ردیف لازم نیست.
         delete cleanMember._sourceId;
 
         return cleanMember;
     });
 
+    // نگاشت شماره حساب به شناسه داخلی عضو
     const accToIdMap = new Map();
 
     combinedMembers.forEach(member => {
-        accToIdMap.set(
-            String(member.accountNumber || '').trim(),
-            member.id
-        );
+        const accountNumber = String(
+            member.accountNumber || ''
+        ).trim();
+
+        if (accountNumber) {
+            accToIdMap.set(accountNumber, member.id);
+        }
     });
+
+    // ----------------------------------------------------
+    // 2-1. هماهنگ‌سازی کاربر انتخاب‌شده با شناسه داخلی
+    // ----------------------------------------------------
+
+    if (typeof currentUser !== 'undefined' && currentUser) {
+
+        const selectedAccount = String(
+            currentUser.accountNumber || ''
+        ).trim();
+
+        const selectedUsername = String(
+            currentUser.username || ''
+        ).trim();
+
+        let selectedMember = null;
+
+        // جست‌وجو با شماره حساب
+        if (selectedAccount) {
+            selectedMember = combinedMembers.find(member =>
+                String(member.accountNumber || '').trim() === selectedAccount
+            );
+        }
+
+        // در صورت پیدا نشدن، جست‌وجو با نام کاربری واقعی
+        if (!selectedMember && selectedUsername) {
+            selectedMember = combinedMembers.find(member =>
+                String(member.karbari || '').trim() === selectedUsername
+            );
+        }
+
+        if (selectedMember) {
+
+            // شناسه داخلی عضو
+            currentUser.id = selectedMember.id;
+            currentUser.memberId = selectedMember.id;
+
+            // حفظ شماره حساب واقعی
+            currentUser.accountNumber = selectedMember.accountNumber;
+
+            // حفظ نام کاربری و رمز از ستون‌های اصلی
+            currentUser.username = selectedMember.karbari || currentUser.username;
+            currentUser.password = selectedMember.ramz || currentUser.password;
+
+            // هماهنگ‌سازی اطلاعات خانواده و دسترسی
+            currentUser.firstName = selectedMember.firstName || currentUser.firstName;
+            currentUser.phone = selectedMember.phone1 || currentUser.phone;
+            currentUser.heh1 = selectedMember.heh1 || '';
+            currentUser.heh2 = selectedMember.heh2 || '';
+            currentUser.isCouncil = selectedMember.isCouncil === true;
+
+            // ذخیره شناسه داخلی جدید
+            try {
+                localStorage.setItem(
+                    'selectedMemberId',
+                    String(selectedMember.id)
+                );
+            } catch (e) {}
+
+            console.log('✅ شناسه کاربر فعال هماهنگ شد:', {
+                accountNumber: currentUser.accountNumber,
+                memberId: currentUser.memberId,
+                username: currentUser.username
+            });
+
+        } else {
+            console.error('❌ عضو انتخاب‌شده در data1.xlsx پیدا نشد:', {
+                accountNumber: selectedAccount,
+                username: selectedUsername
+            });
+        }
+    }
 
     // ----------------------------------------------------
     // 3. ادغام تراکنش‌های دو فایل
@@ -949,7 +1024,6 @@ async function loadMainData() {
         users: finalUsers
     };
 }
-
 // ============================================================
 // بارگذاری اطلاعات اصلی
 // جلوگیری از دانلود تکراری + بروزرسانی اجباری
