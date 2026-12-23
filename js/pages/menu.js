@@ -48,7 +48,14 @@ async function openScriptService(tabName) {
 
     switch (tabName) {
 
-        case 'club':
+               case 'club': {
+
+            const content = document.getElementById('contentArea');
+
+            if (!content) {
+                console.error('بخش contentArea پیدا نشد');
+                return;
+            }
 
             try {
                 if (window.LazyLoader) {
@@ -57,44 +64,47 @@ async function openScriptService(tabName) {
                     );
                 }
 
+                // دریافت اطلاعات واقعی از اسکریپت
                 if (typeof window.loadClubFromAdmin !== 'function') {
-                    throw new Error('تابع دریافت اطلاعات باشگاه پیدا نشد');
+                    throw new Error('تابع بارگذاری باشگاه در دسترس نیست');
                 }
 
                 await window.loadClubFromAdmin();
 
+                // اطمینان از آماده بودن تابع نمایش
                 if (typeof window.renderClubContent !== 'function') {
-                    throw new Error('تابع نمایش باشگاه پیدا نشد');
+                    throw new Error('تابع نمایش باشگاه در دسترس نیست');
                 }
 
-                var content = document.getElementById('contentArea');
-
-                if (!content) {
-                    throw new Error('محل نمایش باشگاه پیدا نشد');
-                }
-
-                var header = document.getElementById('mainHeader');
-                if (header) header.style.display = 'none';
-
+                // نمایش مستقیم محتوای تازه‌بارگذاری‌شده
                 content.style.display = 'block';
                 content.style.height = 'auto';
-                content.style.minHeight = 'calc(100vh - 200px)';
+                content.style.minHeight = 'calc(100vh - 100px)';
+
+                const header = document.getElementById('mainHeader');
+                if (header) header.style.display = 'none';
 
                 content.innerHTML = window.renderClubContent();
 
-                window.scrollTo({
-                    top: 0,
-                    behavior: 'smooth'
-                });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
 
             } catch (err) {
-                console.error('خطا در نمایش باشگاه:', err);
-                alert('❌ نمایش باشگاه با مشکل مواجه شد: ' + err.message);
+                console.error('خطا در باز کردن باشگاه:', err);
+
+                content.style.display = 'block';
+                content.innerHTML =
+                    '<div class="info-box">خطا در بارگذاری باشگاه: ' +
+                    String(err.message || err) +
+                    '</div>';
+
             } finally {
                 if (window.LazyLoader) {
                     LazyLoader.hideSectionLoader();
                 }
             }
+
+            break;
+        }
 
             return;
 
