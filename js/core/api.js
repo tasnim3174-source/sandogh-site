@@ -507,7 +507,7 @@ async function checkUserAccessStatus() {
                             ${reason ? `
                             <div style="background:rgba(0,0,0,0.3);padding:15px;border-radius:15px;margin-bottom:25px;font-size:0.9rem;border:1px solid rgba(255,255,255,0.1);">
                                 <b>دلیل مسدودی:</b><br>
-                                <span style="opacity:0.9;">${reason}</span>
+                                <span style="opacity:0.9;">${esc(reason)}</span>
                             </div>
                             ` : ''}
                             
@@ -611,5 +611,5 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
         }
-    }, 2000);
+    }, 30000);
 });
