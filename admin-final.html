@@ -115,6 +115,37 @@ button{touch-action:manipulation}
   input,select,textarea{font-size:16px}
 }
 
+
+/* چیدمان اصلاح‌شده برای تبلت و موبایل؛ عرض ۱۰۲۴ نیز در حالت فشرده قرار می‌گیرد */
+@media (max-width: 1100px) {
+  .sidebar { transform: translateX(100%); width: min(86vw, 320px); }
+  .sidebar.open { transform: translateX(0); }
+  .overlay.open { display: block; }
+  .hamburger { display: block; }
+  .main-content { margin-right: 0 !important; padding: 76px 16px 22px !important; width: 100%; }
+  .head { align-items: flex-start; gap: 12px; }
+  .head h2 { font-size: 1.08rem; line-height: 1.7; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ctrl button { min-height: 42px; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { min-width: 0; }
+  .box { min-width: 0; padding: 14px; }
+  .tw { max-width: 100%; overflow-x: auto; }
+  .req-actions { flex-wrap: wrap; }
+  .req-actions button { min-height: 42px; }
+}
+@media (max-width: 600px) {
+  .main-content { padding: 70px 10px 18px !important; }
+  .head h2 { font-size: 1rem; }
+  .ctrl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .ctrl button { width: 100%; padding: 10px 8px; }
+  .stats { gap: 7px; }
+  .stat { padding: 10px 6px; }
+  .stat b { font-size: 1.15rem; }
+  .req-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu-item { font-size: .88rem; padding: 13px 11px; }
+}
+
 </style>
 </head>
 <body>
@@ -1483,15 +1514,22 @@ var allMemberRequests = [];
 function loadMemberRequests() {
     document.getElementById('memberRequestsList').innerHTML = '<div class="loader">در حال بارگذاری...</div>';
     fetch(URL + '?action=getAllMemberRequests&_=' + Date.now())
-        .then(function(r) { return r.json(); })
+        .then(function(r) {
+            if (!r.ok) throw new Error('خطای HTTP ' + r.status);
+            return r.json();
+        })
         .then(function(d) {
-            if (!d.ok || !d.requests) {
-                document.getElementById('memberRequestsList').innerHTML = '<div style="color:#ff6b6b;padding:20px;text-align:center">❌ خطا</div>';
+            if (!d || d.ok !== true || !Array.isArray(d.requests)) {
+                var reason = d && (d.error || d.message) ? (d.error || d.message) : 'پاسخ سرور معتبر نیست';
+                document.getElementById('memberRequestsList').innerHTML = '<div style="color:#ffb4b4;padding:20px;text-align:center;line-height:2">❌ دریافت درخواست‌ها ناموفق بود<br><small>' + escapeHtml(String(reason)) + '</small></div>';
                 return;
             }
             allMemberRequests = d.requests;
             updateMemberRequestsStats();
             renderMemberRequests();
+        })
+        .catch(function(err) {
+            document.getElementById('memberRequestsList').innerHTML = '<div style="color:#ffb4b4;padding:20px;text-align:center;line-height:2">❌ خطا در ارتباط با سرور<br><small>' + escapeHtml(err && err.message ? err.message : String(err)) + '</small><br><button class="refresh" onclick="loadMemberRequests()">تلاش دوباره</button></div>';
         });
 }
 
