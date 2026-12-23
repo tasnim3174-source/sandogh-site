@@ -1007,9 +1007,9 @@ function openAdminPanel() {
         window.__authSession = null;
 
         var panelUrl =
-            'admin-final.html?ct=' +
-            encodeURIComponent(data.token);
-
+    'admin-new.html?ct=' +
+    encodeURIComponent(data.token);
+       
         console.log('✅ بلیت ورود شورا صادر شد');
 
         panelWindow.location.replace(panelUrl);
