@@ -163,7 +163,16 @@ function selectFamilyUser(index) {
     });
 
     console.log('👤 عضو انتخاب‌شده:', currentUser);
-
+// ثبت ورود کاربر انتخاب‌شده در سرور برای پنل شورا
+if (typeof logUserLogin === 'function') {
+    logUserLogin(
+        currentUser.accountNumber || currentUser.memberId,
+        currentUser.firstName || currentUser.username
+    );
+    console.log('✅ درخواست ثبت ورود به سرور ارسال شد');
+} else {
+    console.error('❌ تابع ثبت ورود کاربران پیدا نشد');
+}
     // ذخیره شناسه عضو انتخاب‌شده
     try {
         localStorage.setItem(
