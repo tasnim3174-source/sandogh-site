@@ -1241,7 +1241,9 @@ function showLoaderAnimation() {
             ) {
                 await LazyLoader.ensureSectionLoaded(page);
             }
-
+if (page === 'club' && typeof loadClubFromAdmin === 'function') {
+    await loadClubFromAdmin();
+}
             _renderPageNow(page, content);
 
         } catch (err) {
