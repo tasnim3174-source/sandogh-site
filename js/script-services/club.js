@@ -241,7 +241,7 @@ window.renderClubContent = function renderClubContent() {
 }
 
 
-function selectClubTab(tab) {
+window.selectClubTab = function(tab) {
     currentClubTab = tab;
     renderPage('club');
 };
