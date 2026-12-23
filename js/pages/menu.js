@@ -642,7 +642,6 @@ function renderMenuPage(content) {
     var scriptServices = [
         { tab: 'emailForm', label: 'ثبت نحوه ارسال صورتحساب', icon: 'fa-envelope', color: '#3b82f6' },
         { tab: 'club', label: 'امتیازات و فروشگاه', icon: 'fa-star', color: '#f59e0b' },
-        { tab: 'dailyReward', label: 'پاداش روزانه', icon: 'fa-gift', color: '#ffd700' },
         { tab: 'quizzes', label: '🏆 مسابقات', icon: 'fa-trophy', color: '#ffd700' },
         { tab: 'messaging', label: '📨 ارسال پیام', icon: 'fa-paper-plane', color: '#8b5cf6' },
         { tab: 'survey', label: '📊 نظرسنجی', icon: 'fa-poll', color: '#ec4899' }
