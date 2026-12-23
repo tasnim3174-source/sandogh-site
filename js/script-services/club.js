@@ -95,7 +95,7 @@ async function loadClubFromAdmin() {
 }
 
 
-function renderClubContent() {
+window.renderClubContent = function renderClubContent() {
     const products = window.SHOP_PRODUCTS || [];
     let tabContent = '';
 
@@ -244,7 +244,7 @@ function renderClubContent() {
 function selectClubTab(tab) {
     currentClubTab = tab;
     renderPage('club');
-}
+};
 
 
 function renderPointsRulesHtml() {
