@@ -30,6 +30,7 @@ async function selectMenuItem(tab) {
 // ============================================================
 // باز کردن سرویس اسکریپتی
 // ============================================================
+
 async function openScriptService(tabName) {
 
     if (
@@ -49,39 +50,53 @@ async function openScriptService(tabName) {
 
         case 'club':
 
-            if (typeof renderClubContent === 'function') {
-
+            try {
                 if (window.LazyLoader) {
                     LazyLoader.showSectionLoader(
                         'در حال دریافت امتیازات و محصولات فروشگاه...'
                     );
                 }
 
-                try {
-                    if (typeof loadClubFromAdmin === 'function') {
-                        await loadClubFromAdmin();
-                    }
-
-                    if (typeof window.renderPage === 'function') {
-                        await window.renderPage('club');
-                    } else {
-                        await renderPage('club');
-                    }
-
-                } catch (err) {
-                    console.error('خطا در آماده‌سازی باشگاه:', err);
-                    alert('❌ دریافت اطلاعات باشگاه با مشکل مواجه شد.');
-                } finally {
-                    if (window.LazyLoader) {
-                        LazyLoader.hideSectionLoader();
-                    }
+                if (typeof window.loadClubFromAdmin !== 'function') {
+                    throw new Error('تابع دریافت اطلاعات باشگاه پیدا نشد');
                 }
 
-            } else {
-                alert('⚠️ بخش باشگاه مشتریان هنوز آماده نیست');
+                await window.loadClubFromAdmin();
+
+                if (typeof window.renderClubContent !== 'function') {
+                    throw new Error('تابع نمایش باشگاه پیدا نشد');
+                }
+
+                var content = document.getElementById('contentArea');
+
+                if (!content) {
+                    throw new Error('محل نمایش باشگاه پیدا نشد');
+                }
+
+                var header = document.getElementById('mainHeader');
+                if (header) header.style.display = 'none';
+
+                content.style.display = 'block';
+                content.style.height = 'auto';
+                content.style.minHeight = 'calc(100vh - 200px)';
+
+                content.innerHTML = window.renderClubContent();
+
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+
+            } catch (err) {
+                console.error('خطا در نمایش باشگاه:', err);
+                alert('❌ نمایش باشگاه با مشکل مواجه شد: ' + err.message);
+            } finally {
+                if (window.LazyLoader) {
+                    LazyLoader.hideSectionLoader();
+                }
             }
 
-            break;
+            return;
 
         case 'quizzes':
 
@@ -150,6 +165,8 @@ async function openScriptService(tabName) {
             }
     }
 }
+
+window.openScriptService = openScriptService;
 
 // ============================================================
 // توابع کمکی نمایش وضعیت بارگذاری
