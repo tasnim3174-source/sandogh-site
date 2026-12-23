@@ -911,45 +911,123 @@ window.checkAccessRights = checkAccessRights;
 // ============================================================
 // باز کردن پنل مدیر
 // ============================================================
+
+// ============================================================
+// باز کردن امن پنل مدیریت شورا
+// ============================================================
 function openAdminPanel() {
 
-    console.log('🛠️ باز کردن پنل مدیر...');
+    console.log('🛠️ درخواست ورود امن به پنل شورا...');
 
-    var member = members ? members.find(function(m) {
-        return String(m.id) === String(currentUser.memberId);
-    }) : null;
+    var member = Array.isArray(members)
+        ? members.find(function(m) {
+            return String(m.id) === String(currentUser.memberId);
+        })
+        : null;
 
-    if (!member || member.isCouncil !== true) {
+    var access = member && typeof checkAccessRights === 'function'
+        ? checkAccessRights(member)
+        : { isCouncil: false };
+
+    if (!member || !access.isCouncil) {
         alert('🔒 فقط اعضای شورا و مدیر دسترسی دارند');
         return;
     }
 
-    var tokenData = {
-        memberId: member.id,
-        accountNumber: member.accountNumber,
-        username: currentUser.username,
-        firstName: member.firstName,
-        isCouncil: true,
-        isAdmin: currentUser.role === 'admin',
-        timestamp: Date.now()
-    };
+    var auth = window.__authSession;
 
-    var token = btoa(
-        unescape(
-            encodeURIComponent(JSON.stringify(tokenData))
-        )
-    );
-
-    try {
-        localStorage.setItem('admin_access_token', token);
-        console.log('✅ توکن ساخته شد');
-    } catch (e) {
-        console.error('خطا در ذخیره توکن:', e);
-        alert('❌ خطا در ساخت توکن دسترسی');
+    if (
+        !auth ||
+        !auth.username ||
+        !auth.password ||
+        !auth.createdAt ||
+        Date.now() - auth.createdAt > 10 * 60 * 1000
+    ) {
+        alert('⏰ نشست ورود برنامه منقضی شده است؛ لطفاً یک‌بار خارج شوید و دوباره وارد شوید.');
         return;
     }
 
-    window.open('admin-final.html', '_blank');
+    var endpoint =
+        (typeof ADMIN_URL !== 'undefined' && ADMIN_URL)
+            ? ADMIN_URL
+            : '';
+
+    if (!endpoint) {
+        alert('❌ آدرس سرور تعریف نشده است');
+        return;
+    }
+
+    // بازکردن پنجره در همان لحظه کلیک برای جلوگیری از مسدودشدن popup
+    var panelWindow = window.open('about:blank', '_blank');
+
+    if (!panelWindow) {
+        alert('❌ مرورگر اجازه بازکردن پنجره جدید را نداد. اجازه Popup را فعال کنید.');
+        return;
+    }
+
+    panelWindow.document.write(
+        '<div style="font-family:sans-serif;text-align:center;margin-top:100px;direction:rtl">' +
+        'در حال بررسی دسترسی شورا، لطفاً صبر کنید...' +
+        '</div>'
+    );
+
+    fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify({
+            action: 'issueCouncilSession',
+            username: auth.username,
+            password: auth.password,
+            memberId: member.id,
+            accountNumber: member.accountNumber || ''
+        }),
+        cache: 'no-store'
+    })
+    .then(function(response) {
+        if (!response.ok) {
+            throw new Error('خطای ارتباط با سرور: ' + response.status);
+        }
+        return response.json();
+    })
+    .then(function(data) {
+
+        if (!data || !data.ok || !data.token) {
+            panelWindow.close();
+            alert(
+                '❌ صدور دسترسی شورا ناموفق بود:\n' +
+                ((data && data.error) || 'پاسخ نامعتبر از سرور')
+            );
+            return;
+        }
+
+        // پاک‌کردن اطلاعات ورود پس از صدور موفق بلیت
+        window.__authSession.password = '';
+        window.__authSession = null;
+
+        var panelUrl =
+            'admin-final.html?ct=' +
+            encodeURIComponent(data.token);
+
+        console.log('✅ بلیت ورود شورا صادر شد');
+
+        panelWindow.location.replace(panelUrl);
+    })
+    .catch(function(error) {
+
+        console.error('خطای ورود پنل شورا:', error);
+
+        if (panelWindow && !panelWindow.closed) {
+            panelWindow.close();
+        }
+
+        alert(
+            '❌ ورود به پنل مدیریت ناموفق بود:\n' +
+            (error.message || 'خطای نامشخص')
+        );
+    });
 }
 
 window.openAdminPanel = openAdminPanel;
+
