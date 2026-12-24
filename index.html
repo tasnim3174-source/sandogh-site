@@ -1343,11 +1343,13 @@ function showLoaderAnimation() {
         try {
 
             // دریافت اطلاعات کامل برای بخش‌های وابسته
-           if (
+          if (
     page === 'profile' ||
     page === 'dashboard' ||
     page === 'sms' ||
-    page === 'myFund'
+    page === 'myFund' ||
+    page === 'family' ||
+    page === 'familyInfo'
 ) {
     await ensureFullDataReady();
 }
