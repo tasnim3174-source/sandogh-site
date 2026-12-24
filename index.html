@@ -1335,62 +1335,67 @@ function showLoaderAnimation() {
     // نمایش صفحات
     // ============================================================
 
-    async function renderPage(page) {
+   
+async function renderPage(page) {
 
-        const content = document.getElementById('contentArea');
-        if (!content) return;
+    const content = document.getElementById('contentArea');
+    if (!content) return;
 
-        try {
+    try {
 
-            // دریافت اطلاعات کامل برای بخش‌های وابسته
-          if (
-    page === 'profile' ||
-    page === 'dashboard' ||
-    page === 'sms' ||
-    page === 'myFund' ||
-    page === 'family' ||
-    page === 'familyInfo'
-) {
-    await ensureFullDataReady();
-}
-
-            // بارگذاری فایل‌های موردنیاز هر بخش
-            if (
-                window.LazyLoader &&
-                page !== 'menu' &&
-                page !== 'profile' &&
-                LazyLoader.SECTION_DEPS[page] &&
-                !LazyLoader.isLoaded(page)
-            ) {
-                await LazyLoader.ensureSectionLoaded(page);
-            }
-if (page === 'club' && typeof loadClubFromAdmin === 'function') {
-    await loadClubFromAdmin();
-}
-            // دریافت اطلاعات باشگاه قبل از نمایش
-            if (page === 'club') {
-                console.log('⏳ در حال دریافت اطلاعات باشگاه...');
-                await loadClubFromAdmin();
-                console.log('✅ اطلاعات باشگاه آماده شد:', {
-                    coins: userCoins,
-                    products: window.SHOP_PRODUCTS?.length,
-                    history: coinHistory?.length
-                });
-            }
-
-            _renderPageNow(page, content);
-        } catch (err) {
-
-            console.error('❌ خطا در آماده‌سازی بخش:', err);
-
-            content.style.display = 'block';
-
-            content.innerHTML =
-                '<div class="info-box">❌ خطا: ' +
-                String(err.message || err) +
-                '</div>';
+        // دریافت اطلاعات کامل پیش از نمایش بخش‌های وابسته
+        if (
+            page === 'profile' ||
+            page === 'dashboard' ||
+            page === 'sms' ||
+            page === 'myFund' ||
+            page === 'family' ||
+            page === 'familyInfo' ||
+            page === 'reports'
+        ) {
+            await ensureFullDataReady();
         }
+
+        // بارگذاری فایل‌های موردنیاز هر بخش
+        if (
+            window.LazyLoader &&
+            page !== 'menu' &&
+            page !== 'profile' &&
+            LazyLoader.SECTION_DEPS[page] &&
+            !LazyLoader.isLoaded(page)
+        ) {
+            await LazyLoader.ensureSectionLoaded(page);
+        }
+
+        // دریافت اطلاعات باشگاه پیش از نمایش
+        if (page === 'club') {
+            console.log('⏳ در حال دریافت اطلاعات باشگاه...');
+
+            await loadClubFromAdmin();
+
+            console.log('✅ اطلاعات باشگاه آماده شد:', {
+                coins: userCoins,
+                products: window.SHOP_PRODUCTS?.length,
+                history: coinHistory?.length
+            });
+        }
+
+        // نمایش صفحه پس از آماده‌شدن اطلاعات
+        _renderPageNow(page, content);
+
+    } catch (err) {
+
+        console.error('❌ خطا در آماده‌سازی بخش:', err);
+
+        content.style.display = 'block';
+
+        content.innerHTML =
+            '<div class="info-box">❌ خطا: ' +
+            String(err.message || err) +
+            '</div>';
     }
+}
+
 
     // ============================================================
     // اجرای نمایش صفحه
