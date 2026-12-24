@@ -1,5 +1,5 @@
 // sw.js
-const CACHE_NAME = 'sandogh-cache-v73000';
+const CACHE_NAME = 'sandogh-cache-v73001';
 const urlsToCache = [
   './',
   './index.html',
