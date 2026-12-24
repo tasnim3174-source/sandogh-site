@@ -549,12 +549,63 @@ async function openMyFormsHistory() {
                         </div>
                     ` : ''}
 
+                    
                     ${description ? `
                         <div style="font-size:.82rem;line-height:1.8;
-                            color:var(--text-secondary);">
+                            color:var(--text-secondary);margin-bottom:8px;">
                             ${description}
                         </div>
                     ` : ''}
+
+                    ${item.resolutionNote ? `
+                        <div style="
+                            margin-top:12px;
+                            padding:12px;
+                            border-radius:10px;
+                            background:${status === 'rejected'
+                                ? 'rgba(239,68,68,.08)'
+                                : 'rgba(16,185,129,.08)'};
+                            border:1px solid ${status === 'rejected'
+                                ? 'rgba(239,68,68,.25)'
+                                : 'rgba(16,185,129,.25)'};
+                            text-align:right;">
+
+                            <div style="
+                                font-weight:800;
+                                font-size:.82rem;
+                                margin-bottom:7px;
+                                color:${status === 'rejected'
+                                    ? '#ef4444'
+                                    : '#10b981'};">
+
+                                <i class="fas fa-comment-alt"></i>
+                                توضیح شورای بررسی‌کننده
+                            </div>
+
+                            <div style="
+                                font-size:.83rem;
+                                line-height:1.9;
+                                color:var(--text-primary);
+                                white-space:normal;">
+                                ${escapeHtml(item.resolutionNote)}
+                            </div>
+
+                            ${item.resolvedAt ? `
+                                <div style="
+                                    margin-top:8px;
+                                    padding-top:7px;
+                                    border-top:1px solid rgba(128,128,128,.2);
+                                    font-size:.73rem;
+                                    color:var(--text-secondary);">
+                                    <i class="fas fa-calendar-check"></i>
+                                    تاریخ تصمیم شورا:
+                                    ${escapeHtml(new Date(item.resolvedAt)
+                                        .toLocaleString('fa-IR'))}
+                                </div>
+                            ` : ''}
+                        </div>
+                    ` : ''}
+
 
                 </div>
             `;
