@@ -15,10 +15,22 @@ function renderFamilyContent() {
     }
 
     const familyMembers = getFamilyMembers();
-    const totalBalance = familyMembers.reduce((sum, m) => sum + (m.balance || 0), 0);
-    const totalDebt = familyMembers.reduce((sum, m) => sum + (m.loanBalance || 0), 0);
-    const totalOverdue = familyMembers.reduce((sum, m) => sum + Math.abs(m.overdueInstallments || 0), 0);
+    const familyFinancials = familyMembers.map(m => ({
+    member: m,
+    financial: getMemberFinancialSnapshot(m)
+}));
 
+const totalBalance = familyFinancials.reduce(
+    (sum, item) => sum + item.financial.balance, 0
+);
+
+const totalDebt = familyFinancials.reduce(
+    (sum, item) => sum + item.financial.loanBalance, 0
+);
+
+const totalOverdue = familyFinancials.reduce(
+    (sum, item) => sum + Math.abs(item.financial.overdueInstallments), 0
+);
     return `
         <div class="info-box"><i class="fas fa-users"></i> خانواده من</div>
         <div class="dashboard-section">
