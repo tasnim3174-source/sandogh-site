@@ -7,40 +7,54 @@
 (function() {
   'use strict';
 
-  // ============================================================
-  // نقشه وابستگی: هر بخش چه فایل‌هایی نیاز دارد
-  // ============================================================
-  const SECTION_DEPS = {
-    dashboard:      { scripts: ['js/pages/dashboard.js?v=101'],     message: 'در حال آماده‌سازی صورتحساب...' },
-    sms:            { scripts: ['js/pages/sms.js'],                 message: 'در حال آماده‌سازی سامانه‌های پیامکی...' },
-    requests:       { scripts: ['js/pages/requests.js'],            message: 'در حال آماده‌سازی درخواست‌ها...' },
-    support:        { scripts: ['js/pages/support.js'],             message: 'در حال آماده‌سازی پشتیبانی...' },
-    family:         { scripts: ['js/pages/family.js'],              message: 'در حال آماده‌سازی اطلاعات خانواده...' },
-    familyInfo:     { scripts: ['js/pages/family-info.js'],         message: 'در حال آماده‌سازی اطلاعات کلی خانواده...' },
-    access:         { scripts: ['js/pages/access.js'],              message: 'در حال آماده‌سازی دسترسی‌ها...' },
-    infoStats:      { scripts: ['js/pages/stats.js'],               message: 'در حال آماده‌سازی اطلاعات و آمار...' },
-    manageCoins:    { scripts: ['js/pages/manage-coins.js'],        message: 'در حال آماده‌سازی مدیریت امتیازها...' },
-    reports:        { scripts: ['js/pages/reports.js'],             message: 'در حال آماده‌سازی گزارش‌ها...' },
+ // ============================================================
+// نقشه وابستگی: هر بخش چه فایل‌هایی نیاز دارد
+// ============================================================
+const SECTION_DEPS = {
+    dashboard:      { scripts: ['js/pages/dashboard.js?v=101'], message: 'در حال آماده‌سازی صورتحساب...' },
+    sms:            { scripts: ['js/pages/sms.js'], message: 'در حال آماده‌سازی سامانه‌های پیامکی...' },
+    requests:       { scripts: ['js/pages/requests.js'], message: 'در حال آماده‌سازی درخواست‌ها...' },
+    support:        { scripts: ['js/pages/support.js'], message: 'در حال آماده‌سازی پشتیبانی...' },
+    family:         { scripts: ['js/pages/family.js'], message: 'در حال آماده‌سازی اطلاعات خانواده...' },
+    familyInfo:     { scripts: ['js/pages/family-info.js'], message: 'در حال آماده‌سازی اطلاعات کلی خانواده...' },
+    access:         { scripts: ['js/pages/access.js'], message: 'در حال آماده‌سازی دسترسی‌ها...' },
+    infoStats:      { scripts: ['js/pages/stats.js'], message: 'در حال آماده‌سازی اطلاعات و آمار...' },
+    manageCoins:    { scripts: ['js/pages/manage-coins.js'], message: 'در حال آماده‌سازی مدیریت امتیازها...' },
+    reports:        { scripts: ['js/pages/reports.js'], message: 'در حال آماده‌سازی گزارش‌ها...' },
 
-    club:           { scripts: ['js/script-services/club.js'],        message: 'در حال آماده‌سازی باشگاه مشتریان...' },
-    quizzes:        { scripts: ['js/script-services/quizzes.js'],     message: 'در حال آماده‌سازی مسابقات...' },
-    dailyReward:    { scripts: ['js/script-services/daily-reward.js'],message: 'در حال آماده‌سازی پاداش روزانه...' },
-    emailForm:      { scripts: ['js/script-services/email-form.js'],  message: 'در حال آماده‌سازی فرم ایمیل...' },
-    messaging:      { scripts: [],  message: 'در حال آماده‌سازی پیام‌رسان...', external: 'messages.html' },
-    survey:         { scripts: ['js/script-services/messaging.js'],   message: 'در حال آماده‌سازی نظرسنجی...' },
+    club:           { scripts: ['js/script-services/club.js'], message: 'در حال آماده‌سازی باشگاه مشتریان...' },
+    quizzes:        { scripts: ['js/script-services/quizzes.js'], message: 'در حال آماده‌سازی مسابقات...' },
+    dailyReward:    { scripts: ['js/script-services/daily-reward.js'], message: 'در حال آماده‌سازی پاداش روزانه...' },
+    emailForm:      { scripts: ['js/script-services/email-form.js'], message: 'در حال آماده‌سازی فرم ایمیل...' },
+    messaging:      { scripts: [], message: 'در حال آماده‌سازی پیام‌رسان...', external: 'messages.html' },
+    survey:         { scripts: ['js/script-services/messaging.js'], message: 'در حال آماده‌سازی نظرسنجی...' },
 
-    games:          { scripts: ['js/entertainment/games.js'],          message: 'در حال آماده‌سازی بازی‌ها...' },
-    ladySection:    { scripts: ['js/entertainment/lady-section.js'],   message: 'در حال آماده‌سازی بخش بانوان...' },
-    cooking:        { scripts: ['js/entertainment/cooking.js'],        message: 'در حال آماده‌سازی آشپزی...' },
-    teenPiggy:      { scripts: ['js/entertainment/teen-piggy.js'],     message: 'در حال آماده‌سازی قلک نوجوانان...' },
-    toddler:        { scripts: ['js/entertainment/toddler.js'],        message: 'در حال آماده‌سازی بخش خردسالان...' },
-    myFund:         { scripts: ['js/entertainment/my-fund.js'],        message: 'در حال آماده‌سازی صندوق من...' },
-    utilities:      { scripts: ['js/entertainment/utilities.js'],      message: 'در حال آماده‌سازی برنامه‌های کاربردی...' },
-    calendar:       { scripts: ['js/entertainment/calendar.js'],       message: 'در حال آماده‌سازی تقویم...' },
-    notes:          { scripts: ['js/entertainment/notes.js'],          message: 'در حال آماده‌سازی یادداشت‌ها...' },
-    calculators:    { scripts: ['js/entertainment/calculators.js'],    message: 'در حال آماده‌سازی ماشین‌حساب‌ها...' }
-  };
+    games:          { scripts: ['js/entertainment/games.js'], message: 'در حال آماده‌سازی بازی‌ها...' },
 
+    ladySection: {
+        scripts: [
+            'js/entertainment/lady-section.js',
+            'js/entertainment/cooking.js'
+        ],
+        message: 'در حال آماده‌سازی بخش بانوان...'
+    },
+
+    toddler: {
+        scripts: [
+            'js/entertainment/toddler.js',
+            'js/entertainment/games.js'
+        ],
+        message: 'در حال آماده‌سازی بخش خردسالان...'
+    },
+
+    cooking:        { scripts: ['js/entertainment/cooking.js'], message: 'در حال آماده‌سازی آشپزی...' },
+    teenPiggy:      { scripts: ['js/entertainment/teen-piggy.js'], message: 'در حال آماده‌سازی قلک نوجوانان...' },
+    myFund:         { scripts: ['js/entertainment/my-fund.js'], message: 'در حال آماده‌سازی صندوق من...' },
+    utilities:      { scripts: ['js/entertainment/utilities.js'], message: 'در حال آماده‌سازی برنامه‌های کاربردی...' },
+    calendar:       { scripts: ['js/entertainment/calendar.js'], message: 'در حال آماده‌سازی تقویم...' },
+    notes:          { scripts: ['js/entertainment/notes.js'], message: 'در حال آماده‌سازی یادداشت‌ها...' },
+    calculators:    { scripts: ['js/entertainment/calculators.js'], message: 'در حال آماده‌سازی ماشین‌حساب‌ها...' }
+};
   // ============================================================
   // کش فایل‌های بارگذاری‌شده
   // ============================================================
