@@ -274,95 +274,62 @@ function showSectionNotReady(title) {
 // ============================================================
 // بارگذاری بخش با محدودیت زمانی
 // ============================================================
-async function tryLoadSection(sectionKey, timeoutMs) {
-
-    var timeoutPromise = new Promise(function(resolve) {
-        setTimeout(function() {
-            resolve({ success: false, timeout: true });
-        }, timeoutMs);
-    });
-
-    var loadPromise = new Promise(async function(resolve) {
-        try {
-            if (window.LazyLoader && !LazyLoader.isLoaded(sectionKey)) {
-                await LazyLoader.ensureSectionLoaded(sectionKey);
-            }
-
-            resolve({ success: true, timeout: false });
-
-        } catch (err) {
-            resolve({ success: false, error: err });
+async function tryLoadSection(sectionKey) {
+    try {
+        if (
+            window.LazyLoader &&
+            LazyLoader.SECTION_DEPS[sectionKey] &&
+            !LazyLoader.isLoaded(sectionKey)
+        ) {
+            await LazyLoader.ensureSectionLoaded(sectionKey);
         }
-    });
 
-    return Promise.race([loadPromise, timeoutPromise]);
+        return { success: true, timeout: false };
+
+    } catch (err) {
+        console.error('خطا در بارگذاری بخش ' + sectionKey, err);
+        return { success: false, error: err };
+    }
 }
 
-// ============================================================
-// بخش رشد خردسالان
-// ============================================================
-async function openToddlerGames() {
-
+// باز کردن بخش رشد خردسالان
+async function loadAndOpenToddlerGames() {
     showSectionLoading('🧸 رشد خردسالان');
 
-    var result = await tryLoadSection('toddler', 2500);
+    var result = await tryLoadSection('toddler');
 
-    if (result.success) {
-        if (typeof openToddlerGamesHandler === 'function') {
-            openToddlerGamesHandler();
-        } else if (typeof renderToddlerPage === 'function') {
-            renderToddlerPage(document.getElementById('contentArea'));
-        } else {
-            showSectionNotReady('🧸 بخش رشد خردسالان');
-        }
+    if (result.success && typeof window.openToddlerGames === 'function') {
+        window.openToddlerGames();
     } else {
-        console.warn('⚠️ لود بخش toddler ناموفق بود:', result);
+        console.error('خطا در باز کردن رشد:', result.error);
         showSectionNotReady('🧸 بخش رشد خردسالان');
     }
 }
 
-// ============================================================
-// بخش بانوان
-// ============================================================
-async function openLadySection() {
-
+// باز کردن بخش بانو
+async function loadAndOpenLadySection() {
     showSectionLoading('🌸 بخش بانوان');
 
-    var result = await tryLoadSection('ladySection', 2500);
+    var result = await tryLoadSection('ladySection');
 
-    if (result.success) {
-        if (typeof openLadySectionHandler === 'function') {
-            openLadySectionHandler();
-        } else if (typeof renderLadySection === 'function') {
-            renderLadySection(document.getElementById('contentArea'));
-        } else {
-            showSectionNotReady('🌸 بخش بانوان');
-        }
+    if (result.success && typeof window.openLadySection === 'function') {
+        window.openLadySection();
     } else {
-        console.warn('⚠️ لود بخش ladySection ناموفق بود:', result);
+        console.error('خطا در باز کردن بانو:', result.error);
         showSectionNotReady('🌸 بخش بانوان');
     }
 }
 
-// ============================================================
-// قلک نوجوانان
-// ============================================================
-async function openTeenPiggy() {
-
+// باز کردن قلک نوجوانان
+async function loadAndOpenTeenPiggy() {
     showSectionLoading('🐷 قلک نوجوانان');
 
-    var result = await tryLoadSection('teenPiggy', 2500);
+    var result = await tryLoadSection('teenPiggy');
 
-    if (result.success) {
-        if (typeof openTeenPiggyHandler === 'function') {
-            openTeenPiggyHandler();
-        } else if (typeof renderTeenPiggyPage === 'function') {
-            renderTeenPiggyPage(document.getElementById('contentArea'));
-        } else {
-            showSectionNotReady('🐷 بخش قلک نوجوانان');
-        }
+    if (result.success && typeof window.openTeenPiggy === 'function') {
+        window.openTeenPiggy();
     } else {
-        console.warn('⚠️ لود بخش teenPiggy ناموفق بود:', result);
+        console.error('خطا در باز کردن قلک:', result.error);
         showSectionNotReady('🐷 بخش قلک نوجوانان');
     }
 }
@@ -615,9 +582,9 @@ function renderMenuPage(content) {
     ];
 
     var specialItems = [
-        { tab: 'toddlerGrowth', label: '🧒 رشد ویژه خردسالان', icon: 'fa-baby', color: '#38bdf8', handler: 'openToddlerGames()' },
-        { tab: 'teenPiggy', label: '🐷 قلک ویژه نوجوانان', icon: 'fa-child', color: '#ec4899', handler: 'openTeenPiggy()' },
-        { tab: 'ladySpecial', label: '👩 بانو ویژه بانوان', icon: 'fa-female', color: '#d946ef', handler: 'openLadySection()' }
+        { tab: 'toddlerGrowth', label: '🧒 رشد ویژه خردسالان', icon: 'fa-baby', color: '#38bdf8', handler: 'loadAndOpenToddlerGames()' },
+{ tab: 'teenPiggy', label: '🐷 قلک ویژه نوجوانان', icon: 'fa-child', color: '#ec4899', handler: 'loadAndOpenTeenPiggy()' },
+{ tab: 'ladySpecial', label: '👩 بانو ویژه بانوان', icon: 'fa-female', color: '#d946ef', handler: 'loadAndOpenLadySection()' }
     ];
 
     var familyItems = [
@@ -902,9 +869,11 @@ function renderMenuPage(content) {
 // ============================================================
 window.selectMenuItem = selectMenuItem;
 window.openScriptService = openScriptService;
-window.openToddlerGames = openToddlerGames;
-window.openLadySection = openLadySection;
-window.openTeenPiggy = openTeenPiggy;
+
+window.loadAndOpenToddlerGames = loadAndOpenToddlerGames;
+window.loadAndOpenLadySection = loadAndOpenLadySection;
+window.loadAndOpenTeenPiggy = loadAndOpenTeenPiggy;
+
 window.renderMenuPage = renderMenuPage;
 window.checkAccessRights = checkAccessRights;
 
