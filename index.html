@@ -416,6 +416,126 @@
             }
         }
     </style>
+    <style id="sandogh-mobile-pages-v2">
+@media (max-width: 768px) {
+    html, body {
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        overflow-x: hidden !important;
+    }
+
+    .container, #appContainer, .app-page, #contentArea {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    .app-page {
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    #contentArea {
+        padding: 8px 10px 110px !important;
+        overflow: visible !important;
+    }
+
+    .grid-menu {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 9px !important;
+    }
+
+    .grid-menu-item {
+        min-width: 0 !important;
+        padding: 10px 5px !important;
+    }
+
+    .grid-menu-item .menu-label {
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        line-height: 1.65 !important;
+    }
+
+    .mf-header, .ut-header {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+
+    .mf-tabs, .ut-tabs {
+        display: flex !important;
+        flex-flow: row nowrap !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+        gap: 7px !important;
+        padding: 5px !important;
+    }
+
+    .mf-tab, .ut-tab {
+        flex: 0 0 auto !important;
+        min-height: 42px !important;
+        white-space: nowrap !important;
+    }
+
+    #mfContent, #utContent,
+    .mf-card, .ut-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .achrow, .mf-badge-grid, .mf-pc-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 9px !important;
+    }
+
+    .form-row {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    input, select, textarea {
+        max-width: 100% !important;
+        font-size: 16px !important;
+    }
+
+    table {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+    }
+
+    th, td {
+        white-space: nowrap;
+    }
+
+    .modal-content, .ut-modal-content {
+        width: calc(100vw - 24px) !important;
+        max-width: 100% !important;
+        max-height: calc(100dvh - 24px) !important;
+        overflow-y: auto !important;
+    }
+}
+
+@media (max-width: 380px) {
+    .grid-menu {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .achrow, .mf-badge-grid, .mf-pc-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    #contentArea {
+        padding-inline: 8px !important;
+    }
+}
+</style>
 
 </head>
 <body>
@@ -1223,13 +1343,14 @@ function showLoaderAnimation() {
         try {
 
             // دریافت اطلاعات کامل برای بخش‌های وابسته
-            if (
-                page === 'profile' ||
-                page === 'dashboard' ||
-                page === 'sms'
-            ) {
-                await ensureFullDataReady();
-            }
+           if (
+    page === 'profile' ||
+    page === 'dashboard' ||
+    page === 'sms' ||
+    page === 'myFund'
+) {
+    await ensureFullDataReady();
+}
 
             // بارگذاری فایل‌های موردنیاز هر بخش
             if (
@@ -1307,6 +1428,27 @@ if (page === 'club' && typeof loadClubFromAdmin === 'function') {
     function renderContentPage(page, content) {
 
         let pageContent = '';
+        // نمایش صفحه صندوق من
+if (page === 'myFund') {
+    if (typeof renderMyFundPage === 'function') {
+        renderMyFundPage(content);
+    } else {
+        content.innerHTML =
+            '<div class="info-box">فایل صندوق من بارگذاری نشده است.</div>';
+    }
+    return;
+}
+
+// نمایش برنامه‌های کاربردی
+if (page === 'utilities') {
+    if (typeof renderUtilitiesPage === 'function') {
+        renderUtilitiesPage(content);
+    } else {
+        content.innerHTML =
+            '<div class="info-box">فایل برنامه‌های کاربردی بارگذاری نشده است.</div>';
+    }
+    return;
+}
 
         switch (page) {
 
