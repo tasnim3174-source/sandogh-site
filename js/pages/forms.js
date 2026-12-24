@@ -643,9 +643,770 @@ function closeMyFormsHistory() {
     var modal = document.getElementById('myFormsHistoryModal');
     if (modal) modal.remove();
 }
+
+// ============================================================
+// فرم امضای الکترونیکی قرارداد وام
+// بازسازی بر اساس فرم قبلی با ثبت واقعی پاسخ سرور
+// ============================================================
+
+var loanSignCanvas = null;
+var loanSignContext = null;
+var loanSignDrawing = false;
+var loanSignHasInk = false;
+
+async function openLoanSignModal() {
+    var old = document.getElementById('loanSignModal');
+    if (old) old.remove();
+
+    if (!currentUser) {
+        alert('ابتدا وارد حساب کاربری شوید.');
+        return;
+    }
+
+    var member = (members || []).find(function(m) {
+        return String(m.id) === String(currentUser.memberId);
+    }) || {};
+
+    var memberName = member.firstName || currentUser.firstName || 'نامشخص';
+    var accountNum = member.accountNumber || currentUser.accountNumber || 'نامشخص';
+    var phone = member.phone1 || member.phone || 'نامشخص';
+
+    var modalHtml = `
+    <div id="loanSignModal" style="
+        position:fixed;inset:0;background:rgba(0,0,0,.85);
+        z-index:999999;display:flex;align-items:center;
+        justify-content:center;padding:10px;backdrop-filter:blur(6px);">
+
+        <div style="
+            background:#1a1a2e;border:2px solid rgba(139,92,246,.5);
+            border-radius:20px;padding:15px;max-width:650px;
+            width:100%;max-height:90vh;overflow-y:auto;
+            -webkit-overflow-scrolling:touch;">
+
+            <div style="display:flex;justify-content:space-between;
+                align-items:center;margin-bottom:15px;">
+                <strong style="color:#fff;font-size:1.05rem;">
+                    ✍️ فرم قرارداد وام
+                </strong>
+                <button onclick="closeLoanSignModal()"
+                    style="border:0;border-radius:50%;width:35px;height:35px;
+                    background:rgba(255,255,255,.1);color:white;cursor:pointer;">
+                    ✕
+                </button>
+            </div>
+
+            <div style="
+                background:rgba(255,255,255,.05);border-radius:12px;
+                padding:15px;font-size:.85rem;line-height:2;
+                text-align:justify;color:#d1d5db;margin-bottom:15px;">
+
+                <div style="text-align:center;font-weight:900;
+                    color:#f59e0b;margin-bottom:12px;font-size:1rem;">
+                    به نام خدا
+                </div>
+
+                شورای محترم صندوق اتحاد
+
+                <br><br>
+
+                اینجانب
+                <b style="color:#10b981;">${escapeHtml(memberName)}</b>
+                با شماره تلفن
+                <b style="color:#10b981;">${escapeHtml(phone)}</b>
+                و شماره حساب
+                <b style="color:#10b981;">${escapeHtml(accountNum)}</b>
+                و کد ملی
+
+                <input id="signNationalId" type="text"
+                    inputmode="numeric" maxlength="10"
+                    placeholder="کد ملی"
+                    style="width:115px;padding:6px;border-radius:6px;
+                    border:1px solid #8b5cf6;background:#16213e;
+                    color:white;text-align:center;">
+
+                مبلغ وام یا قرض
+
+                <input id="signLoanAmount" type="number"
+                    min="1" placeholder="مبلغ"
+                    style="width:110px;padding:6px;border-radius:6px;
+                    border:1px solid #8b5cf6;background:#16213e;
+                    color:white;text-align:center;">
+
+                ریال، با بازپرداخت
+
+                <input id="signInstallments" type="number"
+                    min="1" placeholder="تعداد"
+                    style="width:65px;padding:6px;border-radius:6px;
+                    border:1px solid #8b5cf6;background:#16213e;
+                    color:white;text-align:center;">
+
+                قسط و هر قسط به مبلغ
+
+                <input id="signInstallmentAmount" type="number"
+                    min="0" placeholder="مبلغ قسط"
+                    style="width:110px;padding:6px;border-radius:6px;
+                    border:1px solid #8b5cf6;background:#16213e;
+                    color:white;text-align:center;">
+
+                ریال، در تاریخ
+
+                <input id="signDate" type="text"
+                    value="${new Date().toLocaleDateString('fa-IR')}"
+                    style="width:115px;padding:6px;border-radius:6px;
+                    border:1px solid #8b5cf6;background:#16213e;
+                    color:white;text-align:center;">
+
+                از این صندوق دریافت نمودم.
+
+                <br><br>
+
+                و موظف هستم این مبلغ را به طور کامل طی اقساط تعیین شده
+                به‌صورت ماهانه پرداخت نمایم.
+            </div>
+
+            <div style="font-size:.85rem;color:#d1d5db;
+                margin-bottom:8px;font-weight:700;">
+                امضای متقاضی:
+            </div>
+
+            <div style="background:white;border-radius:12px;
+                overflow:hidden;position:relative;margin-bottom:10px;">
+                <canvas id="loanSignCanvas"
+                    style="width:100%;height:160px;display:block;
+                    touch-action:none;cursor:crosshair;"></canvas>
+
+                <div id="loanSignPlaceholder"
+                    style="position:absolute;inset:0;display:flex;
+                    align-items:center;justify-content:center;
+                    color:#aaa;pointer-events:none;">
+                    ✍️ اینجا امضا کنید
+                </div>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <button onclick="clearLoanSignature()"
+                    style="flex:1;padding:10px;border:0;border-radius:9px;
+                    background:rgba(239,68,68,.15);color:#fca5a5;
+                    font-weight:700;cursor:pointer;">
+                    🗑️ پاک کردن امضا
+                </button>
+            </div>
+
+            <div style="display:flex;gap:8px;">
+                <button id="loanSignSubmitBtn"
+                    onclick="submitSignedLoan(event)"
+                    style="flex:2;padding:13px;border:0;border-radius:10px;
+                    background:linear-gradient(135deg,#10b981,#059669);
+                    color:white;font-weight:900;cursor:pointer;">
+                    ✅ ثبت و امضا
+                </button>
+
+                <button onclick="closeLoanSignModal()"
+                    style="flex:1;padding:13px;border:1px solid rgba(255,255,255,.2);
+                    border-radius:10px;background:rgba(255,255,255,.05);
+                    color:white;cursor:pointer;">
+                    لغو
+                </button>
+            </div>
+        </div>
+    </div>`;
+
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    setTimeout(initLoanSignatureCanvas, 100);
+}
+
+function closeLoanSignModal() {
+    var modal = document.getElementById('loanSignModal');
+    if (modal) modal.remove();
+
+    loanSignCanvas = null;
+    loanSignContext = null;
+    loanSignDrawing = false;
+    loanSignHasInk = false;
+}
+
+function initLoanSignatureCanvas() {
+    loanSignCanvas = document.getElementById('loanSignCanvas');
+    if (!loanSignCanvas) return;
+
+    var rect = loanSignCanvas.getBoundingClientRect();
+    var ratio = window.devicePixelRatio || 1;
+
+    loanSignCanvas.width = Math.round(rect.width * ratio);
+    loanSignCanvas.height = Math.round(rect.height * ratio);
+
+    loanSignContext = loanSignCanvas.getContext('2d');
+    loanSignContext.scale(ratio, ratio);
+    loanSignContext.strokeStyle = '#111';
+    loanSignContext.lineWidth = 2.5;
+    loanSignContext.lineCap = 'round';
+    loanSignContext.lineJoin = 'round';
+
+    function position(e) {
+        var r = loanSignCanvas.getBoundingClientRect();
+        return {x:e.clientX-r.left, y:e.clientY-r.top};
+    }
+
+    loanSignCanvas.addEventListener('pointerdown', function(e) {
+        e.preventDefault();
+        loanSignDrawing = true;
+        loanSignHasInk = true;
+
+        var p = position(e);
+        loanSignContext.beginPath();
+        loanSignContext.moveTo(p.x,p.y);
+
+        var placeholder = document.getElementById('loanSignPlaceholder');
+        if (placeholder) placeholder.style.display = 'none';
+
+        loanSignCanvas.setPointerCapture(e.pointerId);
+    });
+
+    loanSignCanvas.addEventListener('pointermove', function(e) {
+        if (!loanSignDrawing) return;
+        e.preventDefault();
+
+        var p = position(e);
+        loanSignContext.lineTo(p.x,p.y);
+        loanSignContext.stroke();
+    });
+
+    function stop(e) {
+        loanSignDrawing = false;
+    }
+
+    loanSignCanvas.addEventListener('pointerup', stop);
+    loanSignCanvas.addEventListener('pointercancel', stop);
+    loanSignCanvas.addEventListener('lostpointercapture', stop);
+}
+
+function clearLoanSignature() {
+    if (!loanSignCanvas || !loanSignContext) return;
+
+    loanSignContext.clearRect(
+        0,0,loanSignCanvas.width,loanSignCanvas.height
+    );
+
+    loanSignHasInk = false;
+
+    var placeholder = document.getElementById('loanSignPlaceholder');
+    if (placeholder) placeholder.style.display = 'flex';
+}
+
+async function submitSignedLoan(e) {
+    var btn = e.currentTarget || e.target;
+
+    if (!loanSignCanvas || !loanSignHasInk) {
+        alert('لطفاً ابتدا امضای خود را در کادر سفید ثبت کنید.');
+        return;
+    }
+
+    var nationalId = document.getElementById('signNationalId').value.trim();
+    var loanAmount = document.getElementById('signLoanAmount').value.trim();
+    var installments = document.getElementById('signInstallments').value.trim();
+    var installmentAmount = document.getElementById('signInstallmentAmount').value.trim();
+    var signDate = document.getElementById('signDate').value.trim();
+
+    if (!/^\d{10}$/.test(nationalId)) {
+        alert('کد ملی باید ۱۰ رقم باشد.');
+        return;
+    }
+
+    if (!loanAmount || Number(loanAmount) <= 0 ||
+        !installments || Number(installments) <= 0 ||
+        !signDate) {
+        alert('لطفاً مبلغ وام، تعداد اقساط و تاریخ را درست وارد کنید.');
+        return;
+    }
+
+    var member = (members || []).find(function(m) {
+        return String(m.id) === String(currentUser.memberId);
+    }) || {};
+
+    var userId = String(
+        member.id || member.accountNumber || currentUser.username || ''
+    ).trim();
+
+    var accountNumber = String(
+        member.accountNumber || currentUser.accountNumber || ''
+    ).trim();
+
+    if (!userId || !accountNumber) {
+        alert('اطلاعات حساب عضو کامل نیست.');
+        return;
+    }
+
+    var payload = {
+        action: 'saveSignedLoan',
+        user: userId,
+        name: member.firstName || currentUser.firstName || '',
+        accountNumber: accountNumber,
+        phone: member.phone1 || member.phone || '',
+        nationalId: nationalId,
+        loanAmount: loanAmount,
+        installments: installments,
+        installmentAmount: installmentAmount,
+        signDate: signDate,
+        signature: loanSignCanvas.toDataURL('image/png')
+    };
+
+    var originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ در حال ثبت قرارداد...';
+
+    try {
+        var response = await fetch(ADMIN_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'text/plain;charset=utf-8'},
+            body: JSON.stringify(payload),
+            cache: 'no-store'
+        });
+
+        var result = await response.json();
+
+        if (!result || result.ok !== true) {
+            throw new Error(result && result.error
+                ? result.error : 'ثبت قرارداد در سرور ناموفق بود.');
+        }
+
+        alert('✅ قرارداد با موفقیت ثبت شد. لطفاً منتظر بررسی و تأیید شورا باشید.');
+        closeLoanSignModal();
+
+    } catch (err) {
+        console.error('submitSignedLoan:', err);
+        alert('❌ ثبت قرارداد انجام نشد:\n' + err.message);
+    } finally {
+        if (document.getElementById('loanSignSubmitBtn')) {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+}
+
+// ============================================================
+// ✍️ فرم امضای الکترونیکی قرارداد وام
+// ============================================================
+
+var sigCanvas = null;
+var sigCtx = null;
+var sigDrawing = false;
+var sigHasDrawn = false;
+
+async function openLoanSignModal() {
+    var old = document.getElementById('loanSignModal');
+    if (old) old.remove();
+
+    if (!currentUser) {
+        alert('ابتدا وارد حساب کاربری شوید.');
+        return;
+    }
+
+    var member = (members || []).find(
+        m => String(m.id) === String(currentUser.memberId)
+    ) || {};
+
+    var memberName = member.firstName || currentUser.firstName || 'نامشخص';
+    var accountNum = member.accountNumber || currentUser.accountNumber || 'نامشخص';
+    var phone = member.phone1 || member.phone || 'نامشخص';
+
+    var modalHtml = `
+        <div id="loanSignModal" style="
+            position:fixed;inset:0;background:rgba(0,0,0,.85);
+            z-index:999999;display:flex;align-items:center;
+            justify-content:center;padding:10px;backdrop-filter:blur(6px);">
+
+            <div style="
+                background:#1a1a2e;border:2px solid rgba(139,92,246,.5);
+                border-radius:20px;padding:15px;max-width:650px;
+                width:100%;max-height:90vh;overflow-y:auto;
+                box-shadow:0 30px 80px rgba(0,0,0,.7);">
+
+                <div style="display:flex;align-items:center;
+                    justify-content:space-between;margin-bottom:16px;">
+
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:40px;height:40px;border-radius:10px;
+                            background:linear-gradient(135deg,#8b5cf6,#7c3aed);
+                            display:flex;align-items:center;justify-content:center;
+                            font-size:1.3rem;color:#fff;">✍️</div>
+
+                        <div style="font-weight:900;color:#fff;font-size:1.1rem;">
+                            فرم قرارداد وام
+                        </div>
+                    </div>
+
+                    <button onclick="closeLoanSignModal()"
+                        style="width:36px;height:36px;border-radius:50%;
+                        background:rgba(255,255,255,.1);border:none;
+                        color:#fff;cursor:pointer;font-size:1rem;">✕</button>
+                </div>
+
+                <div style="
+                    background:rgba(255,255,255,.05);border-radius:12px;
+                    padding:16px;font-size:.85rem;line-height:2;
+                    text-align:justify;color:#d1d5db;margin-bottom:16px;
+                    direction:rtl;">
+
+                    <div style="text-align:center;font-weight:900;
+                        color:#f59e0b;margin-bottom:12px;font-size:1rem;">
+                        به نام خدا
+                    </div>
+
+                    شورای محترم صندوق اتحاد
+
+                    <br><br>
+
+                    اینجانب
+                    <b style="color:#10b981;">${escapeHtml(memberName)}</b>
+                    با شماره تلفن
+                    <b style="color:#10b981;">${escapeHtml(phone)}</b>
+                    و شماره حساب
+                    <b style="color:#10b981;">${escapeHtml(accountNum)}</b>
+                    و کد ملی
+
+                    <input type="text" id="signNationalId"
+                        inputmode="numeric" maxlength="10"
+                        placeholder="کد ملی"
+                        style="width:120px;padding:5px;border-radius:6px;
+                        border:1px solid #8b5cf6;background:#16213e;
+                        color:#fff;text-align:center;font-family:inherit;">
+
+                    مبلغ وام یا قرض
+
+                    <input type="text" id="signLoanAmount"
+                        inputmode="numeric" placeholder="مبلغ"
+                        style="width:100px;padding:5px;border-radius:6px;
+                        border:1px solid #8b5cf6;background:#16213e;
+                        color:#fff;text-align:center;font-family:inherit;">
+
+                    ریال با بازپرداخت
+
+                    <input type="number" id="signInstallments"
+                        min="1" placeholder="تعداد"
+                        style="width:65px;padding:5px;border-radius:6px;
+                        border:1px solid #8b5cf6;background:#16213e;
+                        color:#fff;text-align:center;font-family:inherit;">
+
+                    قسط و هر قسط به مبلغ
+
+                    <input type="text" id="signInstallmentAmount"
+                        inputmode="numeric" placeholder="مبلغ قسط"
+                        style="width:110px;padding:5px;border-radius:6px;
+                        border:1px solid #8b5cf6;background:#16213e;
+                        color:#fff;text-align:center;font-family:inherit;">
+
+                    ریال در تاریخ
+
+                    <input type="text" id="signDate"
+                        value="${new Date().toLocaleDateString('fa-IR')}"
+                        placeholder="تاریخ"
+                        style="width:110px;padding:5px;border-radius:6px;
+                        border:1px solid #8b5cf6;background:#16213e;
+                        color:#fff;text-align:center;font-family:inherit;">
+
+                    از این صندوق دریافت نمودم.
+
+                    <br><br>
+
+                    و موظف هستم این مبلغ را به طور کامل طی اقساط تعیین شده
+                    به صورت ماهانه پرداخت نمایم...
+                </div>
+
+                <div style="background:#fff;border-radius:12px;
+                    overflow:hidden;margin-bottom:10px;position:relative;">
+
+                    <canvas id="signatureCanvas"
+                        style="width:100%;height:160px;touch-action:none;
+                        cursor:crosshair;display:block;"></canvas>
+
+                    <div id="signPlaceholder"
+                        style="position:absolute;top:50%;left:50%;
+                        transform:translate(-50%,-50%);color:#aaa;
+                        font-size:1.1rem;pointer-events:none;
+                        font-family:inherit;white-space:nowrap;">
+                        ✍️ اینجا امضا کنید
+                    </div>
+                </div>
+
+                <button type="button" onclick="clearSignature()"
+                    style="width:100%;padding:10px;border:none;
+                    border-radius:8px;background:rgba(239,68,68,.1);
+                    color:#fca5a5;font-weight:700;cursor:pointer;
+                    font-family:inherit;margin-bottom:12px;">
+                    🗑️ پاک کردن امضا
+                </button>
+
+                <div style="display:flex;gap:10px;">
+
+                    <button type="button" id="submitLoanSignBtn"
+                        onclick="submitSignedLoan(event)"
+                        style="flex:2;padding:14px;border:none;
+                        border-radius:12px;
+                        background:linear-gradient(135deg,#10b981,#059669);
+                        color:#fff;font-weight:900;cursor:pointer;
+                        font-family:inherit;font-size:.95rem;">
+                        ✅ ثبت و امضا
+                    </button>
+
+                    <button type="button" onclick="closeLoanSignModal()"
+                        style="flex:1;padding:14px;
+                        border:1px solid rgba(255,255,255,.2);
+                        border-radius:12px;background:rgba(255,255,255,.05);
+                        color:#fff;font-weight:700;cursor:pointer;
+                        font-family:inherit;">
+                        ❌ لغو
+                    </button>
+                </div>
+
+                <div style="font-size:.75rem;color:#9ca3af;
+                    text-align:center;margin-top:12px;line-height:1.8;">
+                    پس از ثبت، قرارداد برای بررسی و تأیید به شورای صندوق ارسال می‌شود.
+                </div>
+
+            </div>
+        </div>
+    `;
+
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    setTimeout(initSignatureCanvas, 100);
+}
+
+
+// ============================================================
+// بستن فرم
+// ============================================================
+
+function closeLoanSignModal() {
+    var modal = document.getElementById('loanSignModal');
+    if (modal) modal.remove();
+
+    sigCanvas = null;
+    sigCtx = null;
+    sigDrawing = false;
+    sigHasDrawn = false;
+}
+
+
+// ============================================================
+// راه‌اندازی بوم امضا
+// ============================================================
+
+function initSignatureCanvas() {
+    sigCanvas = document.getElementById('signatureCanvas');
+
+    if (!sigCanvas) return;
+
+    var rect = sigCanvas.getBoundingClientRect();
+
+    sigCanvas.width = Math.max(1, Math.floor(rect.width));
+    sigCanvas.height = 160;
+
+    sigCtx = sigCanvas.getContext('2d');
+
+    sigCtx.strokeStyle = '#000';
+    sigCtx.lineWidth = 3;
+    sigCtx.lineCap = 'round';
+    sigCtx.lineJoin = 'round';
+
+    function getPosition(e) {
+        var r = sigCanvas.getBoundingClientRect();
+
+        var x = e.clientX - r.left;
+        var y = e.clientY - r.top;
+
+        return {
+            x: x * sigCanvas.width / r.width,
+            y: y * sigCanvas.height / r.height
+        };
+    }
+
+    sigCanvas.addEventListener('pointerdown', function(e) {
+        e.preventDefault();
+
+        sigDrawing = true;
+        sigHasDrawn = true;
+
+        var p = getPosition(e);
+
+        sigCtx.beginPath();
+        sigCtx.moveTo(p.x, p.y);
+
+        var placeholder = document.getElementById('signPlaceholder');
+        if (placeholder) placeholder.style.display = 'none';
+
+        if (sigCanvas.setPointerCapture) {
+            sigCanvas.setPointerCapture(e.pointerId);
+        }
+    });
+
+    sigCanvas.addEventListener('pointermove', function(e) {
+        if (!sigDrawing) return;
+
+        e.preventDefault();
+
+        var p = getPosition(e);
+
+        sigCtx.lineTo(p.x, p.y);
+        sigCtx.stroke();
+    });
+
+    function stopDrawing() {
+        sigDrawing = false;
+    }
+
+    sigCanvas.addEventListener('pointerup', stopDrawing);
+    sigCanvas.addEventListener('pointercancel', stopDrawing);
+    sigCanvas.addEventListener('pointerleave', stopDrawing);
+}
+
+
+// ============================================================
+// پاک کردن امضا
+// ============================================================
+
+function clearSignature() {
+    if (!sigCanvas || !sigCtx) return;
+
+    sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+
+    sigHasDrawn = false;
+    sigDrawing = false;
+
+    var placeholder = document.getElementById('signPlaceholder');
+
+    if (placeholder) {
+        placeholder.style.display = 'block';
+    }
+}
+
+
+// ============================================================
+// ثبت امضای قرارداد
+// ============================================================
+
+async function submitSignedLoan(e) {
+
+    var btn = document.getElementById('submitLoanSignBtn');
+
+    if (!btn || btn.disabled) return;
+
+    if (!sigCanvas || !sigHasDrawn) {
+        alert('⚠️ لطفاً ابتدا در کادر سفید امضا کنید.');
+        return;
+    }
+
+    var nationalId = document.getElementById('signNationalId').value.trim();
+    var loanAmount = document.getElementById('signLoanAmount').value.trim();
+    var installments = document.getElementById('signInstallments').value.trim();
+    var installmentAmount = document.getElementById('signInstallmentAmount').value.trim();
+    var signDate = document.getElementById('signDate').value.trim();
+
+    if (!/^\d{10}$/.test(nationalId)) {
+        alert('⚠️ کد ملی باید ۱۰ رقم باشد.');
+        return;
+    }
+
+    if (!loanAmount || !/^\d+$/.test(loanAmount.replace(/,/g, ''))) {
+        alert('⚠️ مبلغ وام را به‌درستی وارد کنید.');
+        return;
+    }
+
+    if (!installments || Number(installments) < 1) {
+        alert('⚠️ تعداد اقساط را وارد کنید.');
+        return;
+    }
+
+    if (!installmentAmount) {
+        alert('⚠️ مبلغ هر قسط را وارد کنید.');
+        return;
+    }
+
+    var member = (members || []).find(
+        m => String(m.id) === String(currentUser.memberId)
+    ) || {};
+
+    var userId = String(
+        member.id ||
+        member.accountNumber ||
+        currentUser.username ||
+        ''
+    ).trim();
+
+    if (!userId) {
+        alert('شناسه کاربری عضو مشخص نیست.');
+        return;
+    }
+
+    var originalText = btn.innerHTML;
+
+    btn.disabled = true;
+    btn.innerHTML = '⏳ در حال ثبت قرارداد...';
+
+    try {
+
+        var imgData = sigCanvas.toDataURL('image/png');
+
+        var params = new URLSearchParams({
+            action: 'saveSignedLoan',
+            user: userId,
+            name: member.firstName || currentUser.firstName || '',
+            accountNumber: member.accountNumber || currentUser.accountNumber || '',
+            phone: member.phone1 || member.phone || '',
+            nationalId: nationalId,
+            loanAmount: loanAmount.replace(/,/g, ''),
+            installments: installments,
+            installmentAmount: installmentAmount.replace(/,/g, ''),
+            signDate: signDate,
+            signature: imgData
+        });
+
+        var response = await fetch(ADMIN_URL + '?' + params.toString(), {
+            method: 'GET',
+            cache: 'no-cache'
+        });
+
+        if (!response.ok) {
+            throw new Error('ارتباط با سرور ناموفق بود.');
+        }
+
+        var data = await response.json();
+
+        if (!data || data.ok !== true) {
+            throw new Error(
+                data && data.error
+                    ? data.error
+                    : 'ثبت قرارداد در سرور انجام نشد.'
+            );
+        }
+
+        alert(
+            '✅ قرارداد با موفقیت ثبت شد.\n\n' +
+            'لطفاً منتظر بررسی و تأیید نهایی شورای صندوق باشید.'
+        );
+
+        closeLoanSignModal();
+
+    } catch (error) {
+
+        console.error('submitSignedLoan error:', error);
+
+        alert(
+            '❌ ثبت قرارداد ناموفق بود:\n' +
+            error.message
+        );
+
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+    }
+}
+
+
 // ============================================================
 // 🆕 در معرض عموم قرار دادن توابع
 // ============================================================
+
 window.openAccountOpeningForm = openAccountOpeningForm;
 window.openDepositWithdrawForm = openDepositWithdrawForm;
 window.closeDepositWithdrawModal = closeDepositWithdrawModal;
@@ -653,3 +1414,9 @@ window.setTxType = setTxType;
 window.submitDepositWithdraw = submitDepositWithdraw;
 window.openMyFormsHistory = openMyFormsHistory;
 window.closeMyFormsHistory = closeMyFormsHistory;
+
+// فرم امضای قرارداد وام
+window.openLoanSignModal = openLoanSignModal;
+window.closeLoanSignModal = closeLoanSignModal;
+window.clearSignature = clearSignature;
+window.submitSignedLoan = submitSignedLoan;
