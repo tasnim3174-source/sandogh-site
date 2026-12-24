@@ -1,922 +1,424 @@
-```javascript
+
 /* ============================================================
-   صندوق اتحاد - داشبورد مالی و مدیریتی شورا
-   جایگزین کامل تابع renderManageCoinsContent()
-   منبع اطلاعات: data1.xlsx + data.json.gz
-   بدون نمایش اطلاعات فردی اعضا
+   صندوق اتحاد - تحلیل مدیریتی و گزارش عملکرد
+   جایگزین محتوای مدیریت امتیازها
    ============================================================ */
 
 function renderManageCoinsContent() {
-
     if (!hasCouncilOrAdminAccess()) {
         return `
             <div class="info-box">
-                <i class="fas fa-lock"></i>
-                دسترسی محدود
+                <i class="fas fa-lock"></i> دسترسی محدود
             </div>
             <div class="dashboard-section" style="text-align:center;padding:30px;">
-                <i class="fas fa-lock"
-                   style="font-size:2.5rem;color:#e53e3e;"></i>
-                <p>فقط اعضای شورا و مدیر به این قسمت دسترسی دارند.</p>
+                <i class="fas fa-lock" style="font-size:2.4rem;color:#e53e3e;"></i>
+                <p>فقط اعضای شورا و مدیر دسترسی دارند</p>
             </div>
         `;
     }
 
-    // --------------------------------------------------------
-    // ابزارهای کمکی
-    // --------------------------------------------------------
+    const allMembers = Array.isArray(members) ? members : [];
+    const allTransactions = Array.isArray(transactions) ? transactions : [];
 
     const number = value => {
-        if (typeof parseNum === 'function') {
-            return Number(parseNum(value)) || 0;
+        if (value === null || value === undefined) return 0;
+        let s = String(value).replace(/[۰-۹]/g, d =>
+            String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+        ).replace(/[٠-٩]/g, d =>
+            String("٠١٢٣٤٥٦٧٨٩".indexOf(d))
+        );
+        s = s.replace(/[,\s٬،]/g, "").replace(/[^\d.-]/g, "");
+        const n = Number(s);
+        return Number.isFinite(n) ? n : 0;
+    };
+
+    const normalize = value =>
+        String(value ?? "")
+            .replace(/[\u200c\u200f\sـ]/g, "")
+            .replace(/[ي]/g, "ی")
+            .replace(/[ك]/g, "ک")
+            .toLowerCase();
+
+    const findField = (obj, candidates) => {
+        if (!obj || typeof obj !== "object") return undefined;
+        const keys = Object.keys(obj);
+        for (const candidate of candidates) {
+            const found = keys.find(k =>
+                normalize(k) === normalize(candidate)
+            );
+            if (found !== undefined) return obj[found];
+        }
+        return undefined;
+    };
+
+    const findKey = (obj, patterns) => {
+        if (!obj || typeof obj !== "object") return "";
+        return Object.keys(obj).find(k =>
+            patterns.some(p => normalize(k).includes(normalize(p)))
+        ) || "";
+    };
+
+    const money = value => fmtNum(Math.round(value || 0));
+
+    const dateInfo = value => {
+        if (value === null || value === undefined || value === "") return null;
+
+        if (value instanceof Date && !isNaN(value.getTime())) {
+            return {
+                month: value.getFullYear() + "/" +
+                    String(value.getMonth() + 1).padStart(2, "0"),
+                sort: value.getFullYear() * 100 + value.getMonth() + 1
+            };
         }
 
-        return Number(
-            String(value ?? '')
-                .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-                .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-                .replace(/[,\u060C٬\s]/g, '')
-        ) || 0;
+        if (typeof value === "number" && value > 20000 && value < 80000) {
+            const d = new Date(Date.UTC(1899, 11, 30) + value * 86400000);
+            if (!isNaN(d.getTime())) {
+                return {
+                    month: d.getUTCFullYear() + "/" +
+                        String(d.getUTCMonth() + 1).padStart(2, "0"),
+                    sort: d.getUTCFullYear() * 100 + d.getUTCMonth() + 1
+                };
+            }
+        }
+
+        let s = String(value).replace(/[۰-۹]/g, d =>
+            String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+        ).replace(/[٠-٩]/g, d =>
+            String("٠١٢٣٤٥٦٧٨٩".indexOf(d))
+        ).trim();
+
+        const match = s.match(/(13\d{2}|14\d{2}|19\d{2}|20\d{2})[\/.-](\d{1,2})/);
+
+        if (match) {
+            const year = Number(match[1]);
+            const month = Number(match[2]);
+            if (month >= 1 && month <= 12) {
+                return {
+                    month: match[1] + "/" + String(month).padStart(2, "0"),
+                    sort: year * 100 + month
+                };
+            }
+        }
+
+        return null;
     };
 
-    const money = value => {
-        return number(value).toLocaleString('fa-IR') + ' ریال';
+    // تشخیص ستون‌های اطلاعات تراکنش
+    const sample = allTransactions.find(t => t && typeof t === "object") || {};
+
+    const amountKey = findKey(sample, ["مبلغ", "amount", "مبلغ تراکنش"]);
+    const dateKey = findKey(sample, ["تاریخ", "date"]);
+    const typeKey = findKey(sample, ["نوع تراکنش", "نوع", "شرح تراکنش", "شرح"]);
+
+    const accountKey = findKey(sample, ["شماره حساب", "accountNumber"]);
+
+    const getAmount = tx => {
+        if (!amountKey) return 0;
+        return Math.abs(number(tx[amountKey]));
     };
 
-    const count = value => {
-        return number(value).toLocaleString('fa-IR');
+    const getType = tx =>
+        normalize(typeKey ? tx[typeKey] : "");
+
+    const isDeposit = tx => {
+        const t = getType(tx);
+        return t.includes("واریز") ||
+            t.includes("دریافت") ||
+            t.includes("deposit") ||
+            t.includes("پرداختعضو");
     };
 
-    const safeArray = Array.isArray(transactions)
-        ? transactions
-        : [];
+    const isWithdraw = tx => {
+        const t = getType(tx);
+        return t.includes("برداشت") ||
+            t.includes("withdraw") ||
+            t.includes("پرداختوام") ||
+            t.includes("پرداخت");
+    };
 
-    const allMembers = Array.isArray(members)
-        ? members
-        : [];
+    const getMemberTransactions = member => {
+        if (typeof transactionsByMember !== "undefined" &&
+            transactionsByMember &&
+            typeof transactionsByMember.get === "function") {
 
-    // --------------------------------------------------------
-    // تشخیص دسترسی به اطلاعات کامل اعضا
-    // --------------------------------------------------------
+            const list = transactionsByMember.get(String(member.id));
+            if (Array.isArray(list)) return list;
+        }
 
-    const fullMembers = allMembers.filter(m => m && m.accountNumber);
+        return allTransactions.filter(tx => {
+            if (String(tx._memberId) === String(member.id)) return true;
 
-    const fullTransactions = safeArray.filter(tx =>
-        tx && tx['شماره حساب']
-    );
+            if (accountKey && member.accountNumber) {
+                return String(tx[accountKey]) === String(member.accountNumber);
+            }
 
-    // --------------------------------------------------------
-    // آخرین تراکنش هر حساب
-    // --------------------------------------------------------
+            return false;
+        });
+    };
 
-    const latestByAccount = new Map();
+    // آمار کل
+    const totalMembers = allMembers.length;
+    const totalTransactions = allTransactions.length;
 
-    fullTransactions.forEach(tx => {
+    let totalAmount = 0;
+    let depositAmount = 0;
+    let withdrawAmount = 0;
+    let depositCount = 0;
+    let withdrawCount = 0;
 
-        const account = String(tx['شماره حساب'] || '').trim();
+    const monthly = {};
 
-        if (!account) return;
+    allTransactions.forEach(tx => {
+        const amount = getAmount(tx);
+        const deposit = isDeposit(tx);
+        const withdraw = isWithdraw(tx);
 
-        const id = number(
-            tx._transactionId || tx.ID
-        );
+        totalAmount += amount;
 
-        const previous = latestByAccount.get(account);
+        if (deposit) {
+            depositAmount += amount;
+            depositCount++;
+        }
 
-        if (!previous || id >= previous.id) {
-            latestByAccount.set(account, {
-                id,
-                tx
-            });
+        if (withdraw) {
+            withdrawAmount += amount;
+            withdrawCount++;
+        }
+
+        const info = dateKey ? dateInfo(tx[dateKey]) : null;
+
+        if (info) {
+            if (!monthly[info.month]) {
+                monthly[info.month] = {
+                    sort: info.sort,
+                    count: 0,
+                    amount: 0,
+                    deposits: 0,
+                    withdrawals: 0
+                };
+            }
+
+            monthly[info.month].count++;
+            monthly[info.month].amount += amount;
+
+            if (deposit) monthly[info.month].deposits += amount;
+            if (withdraw) monthly[info.month].withdrawals += amount;
         }
     });
 
-    // --------------------------------------------------------
-    // اطلاعات مالی جاری از آخرین تراکنش‌ها
-    // --------------------------------------------------------
+    const monthlyRows = Object.entries(monthly)
+        .sort((a, b) => a[1].sort - b[1].sort)
+        .slice(-8);
 
-    const latestTransactions = Array.from(
-        latestByAccount.values()
-    ).map(item => item.tx);
+    // تحلیل فعالیت اعضا
+    const activity = allMembers.map(member => {
+        const txs = getMemberTransactions(member);
 
-    const totalBalance = latestTransactions.reduce(
-        (sum, tx) => sum + number(tx['موجودی']),
-        0
-    );
-
-    const totalLoanBalance = latestTransactions.reduce(
-        (sum, tx) => sum + number(tx['مانده وام']),
-        0
-    );
-
-    const totalPaidInstallments = latestTransactions.reduce(
-        (sum, tx) => sum + number(tx['تعداد قسط پرداخت شده']),
-        0
-    );
-
-    const totalRemainingInstallments = latestTransactions.reduce(
-        (sum, tx) => sum + number(tx['تعداد قسط مانده']),
-        0
-    );
-
-    const totalOverdueInstallments = latestTransactions.reduce(
-        (sum, tx) => sum + number(tx['تعداد قسط معوقه']),
-        0
-    );
-
-    // --------------------------------------------------------
-    // اطلاعات وام از آخرین اطلاعات اعضا
-    // --------------------------------------------------------
-
-    const totalLoanReceived = fullMembers.reduce(
-        (sum, m) => sum + number(m.loanReceivedAmount),
-        0
-    );
-
-    const totalLoanApproved = fullMembers.reduce(
-        (sum, m) => sum + number(m.mabVam1),
-        0
-    );
-
-    const activeLoans = fullMembers.filter(m =>
-        number(m.loanBalance) > 0
-    ).length;
-
-    const settledLoans = fullMembers.filter(m =>
-        number(m.loanBalance) <= 0 &&
-        number(m.loanReceivedAmount) > 0
-    ).length;
-
-    // --------------------------------------------------------
-    // مقرری ماهانه مصوب
-    // --------------------------------------------------------
-
-    const monthlyApproved = fullMembers.reduce(
-        (sum, m) => sum + number(m.monthlySalaryApproved),
-        0
-    );
-
-    const monthlyAssigned = fullMembers.reduce(
-        (sum, m) => sum + number(m.monthlySalary),
-        0
-    );
-
-    // --------------------------------------------------------
-    // ابزار تاریخ
-    // --------------------------------------------------------
-
-    function normalizeDate(value) {
-
-        if (!value) return null;
-
-        let s = String(value).trim();
-
-        const digits = '۰۱۲۳۴۵۶۷۸۹';
-
-        s = s.replace(/[۰-۹]/g, d => digits.indexOf(d));
-        s = s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-
-        const match = s.match(
-            /(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/
-        );
-
-        if (!match) return null;
+        let amount = 0;
+        txs.forEach(tx => amount += getAmount(tx));
 
         return {
-            year: Number(match[1]),
-            month: Number(match[2]),
-            day: Number(match[3])
+            name: member.firstName ||
+                member.name ||
+                member.fullName ||
+                "عضو بدون نام",
+            account: member.accountNumber || "",
+            count: txs.length,
+            amount
         };
-    }
+    }).sort((a, b) => b.count - a.count || b.amount - a.amount);
 
-    const currentDate = new Date();
+    const activeMembers = activity.filter(x => x.count > 0).length;
+    const inactiveMembers = totalMembers - activeMembers;
+    const topMembers = activity.filter(x => x.count > 0).slice(0, 10);
 
-    const currentYear = currentDate.getFullYear();
-    const currentMonth = currentDate.getMonth() + 1;
+    // موجودی و بدهی؛ فقط از فیلدهای واقعی موجود
+    let balanceTotal = 0;
+    let debtTotal = 0;
+    let balanceAvailable = false;
+    let debtAvailable = false;
 
-    // --------------------------------------------------------
-    // تحلیل گردش مالی ماهانه
-    // --------------------------------------------------------
+    allMembers.forEach(member => {
+        let data = member;
 
-    const monthlyData = new Map();
-
-    let totalTransactionAmount = 0;
-    let totalInstallmentReceived = 0;
-    let totalDeposits = 0;
-
-    fullTransactions.forEach(tx => {
-
-        const date = normalizeDate(tx['تاریخ تراکنش']);
-
-        if (!date) return;
-
-        const key = date.year + '/' + String(date.month).padStart(2, '0');
-
-        if (!monthlyData.has(key)) {
-            monthlyData.set(key, {
-                year: date.year,
-                month: date.month,
-                transactionAmount: 0,
-                installmentAmount: 0,
-                depositAmount: 0,
-                count: 0
-            });
+        if (typeof getMemberFinancialSnapshot === "function") {
+            try {
+                const snapshot = getMemberFinancialSnapshot(member);
+                if (snapshot && typeof snapshot === "object") {
+                    data = { ...member, ...snapshot };
+                }
+            } catch (e) {}
         }
 
-        const item = monthlyData.get(key);
+        const balanceKey = findKey(data, ["موجودی", "balance"]);
+        const debtKey = findKey(data, ["بدهی", "loanBalance", "مانده وام"]);
 
-        const transactionAmount = number(tx['مبلغ تراکنش']);
-        const installmentAmount = number(tx['مبلغ قسط واریزی']);
-        const depositAmount = number(tx['جمع واریزی']);
-
-        item.transactionAmount += transactionAmount;
-        item.installmentAmount += installmentAmount;
-        item.depositAmount += depositAmount;
-        item.count++;
-
-        totalTransactionAmount += transactionAmount;
-        totalInstallmentReceived += installmentAmount;
-        totalDeposits += depositAmount;
-    });
-
-    const monthlyRows = Array.from(monthlyData.values())
-        .sort((a, b) =>
-            a.year - b.year || a.month - b.month
-        );
-
-    const last12Months = monthlyRows.slice(-12);
-
-    // --------------------------------------------------------
-    // مقرری‌های ثبت‌شده در ماه جاری
-    // توجه: مقرری ماهانه یک مقدار ثبت‌شده است، نه الزاماً وصولی.
-    // --------------------------------------------------------
-
-    const currentMonthTransactions = fullTransactions.filter(tx => {
-
-        const date = normalizeDate(tx['تاریخ تراکنش']);
-
-        return date &&
-            date.year === currentYear &&
-            date.month === currentMonth;
-    });
-
-    const currentMonthSalary = currentMonthTransactions.reduce(
-        (sum, tx) => sum + number(tx['مقرری ماهانه']),
-        0
-    );
-
-    const currentMonthInstallments = currentMonthTransactions.reduce(
-        (sum, tx) => sum + number(tx['مبلغ قسط واریزی']),
-        0
-    );
-
-    const currentMonthDeposits = currentMonthTransactions.reduce(
-        (sum, tx) => sum + number(tx['جمع واریزی']),
-        0
-    );
-
-    // --------------------------------------------------------
-    // وضعیت کیفیت داده‌ها
-    // --------------------------------------------------------
-
-    const hasFullMemberData =
-        fullMembers.length > 0 &&
-        latestByAccount.size > 0;
-
-    const hasHistory =
-        fullTransactions.length > 0;
-
-    // --------------------------------------------------------
-    // هشدارها
-    // --------------------------------------------------------
-
-    const alerts = [];
-
-    if (totalOverdueInstallments > 0) {
-        alerts.push({
-            type: 'danger',
-            icon: 'fa-exclamation-triangle',
-            title: 'اقساط معوق',
-            text: count(totalOverdueInstallments) +
-                ' قسط معوق در اطلاعات ثبت شده است.'
-        });
-    }
-
-    if (totalLoanBalance > 0) {
-        alerts.push({
-            type: 'warning',
-            icon: 'fa-money-bill-wave',
-            title: 'مطالبات وام',
-            text: 'مانده وام‌های ثبت‌شده: ' +
-                money(totalLoanBalance)
-        });
-    }
-
-    if (!hasHistory) {
-        alerts.push({
-            type: 'warning',
-            icon: 'fa-database',
-            title: 'تاریخچه تراکنش‌ها',
-            text: 'اطلاعات تراکنش برای تحلیل روند مالی در دسترس نیست.'
-        });
-    }
-
-    if (!hasFullMemberData) {
-        alerts.push({
-            type: 'warning',
-            icon: 'fa-database',
-            title: 'اطلاعات کامل صندوق',
-            text: 'اطلاعات کامل مالی اعضا برای محاسبه کل صندوق در دسترس نیست.'
-        });
-    }
-
-    if (!alerts.length) {
-        alerts.push({
-            type: 'success',
-            icon: 'fa-check-circle',
-            title: 'وضعیت هشدارها',
-            text: 'در اطلاعات فعلی مورد هشدار قابل شناسایی نیست.'
-        });
-    }
-
-    // --------------------------------------------------------
-    // ساخت کارت
-    // --------------------------------------------------------
-
-    function statCard(icon, title, value, color, subtitle) {
-
-        return `
-            <div class="stat-card"
-                 style="border-top:3px solid ${color};">
-
-                <div class="stat-icon">
-                    <i class="fas ${icon}"
-                       style="color:${color};"></i>
-                </div>
-
-                <div class="stat-value"
-                     style="font-size:0.95rem;">
-                    ${value}
-                </div>
-
-                <div class="stat-label">
-                    ${title}
-                </div>
-
-                <div style="font-size:0.68rem;color:var(--text-secondary);margin-top:5px;">
-                    ${subtitle || ''}
-                </div>
-
-            </div>
-        `;
-    }
-
-    // --------------------------------------------------------
-    // نمودار ساده با CSS
-    // --------------------------------------------------------
-
-    function renderBarChart(items) {
-
-        if (!items.length) {
-            return `
-                <div class="info-box">
-                    اطلاعات تاریخی کافی برای رسم نمودار وجود ندارد.
-                </div>
-            `;
+        if (balanceKey) {
+            balanceAvailable = true;
+            balanceTotal += number(data[balanceKey]);
         }
 
-        const maxValue = Math.max(
-            1,
-            ...items.map(item => item.depositAmount)
-        );
+        if (debtKey) {
+            debtAvailable = true;
+            debtTotal += number(data[debtKey]);
+        }
+    });
 
-        return `
-            <div style="
-                display:flex;
-                align-items:flex-end;
-                gap:8px;
-                height:170px;
-                overflow-x:auto;
-                padding:12px 4px;
-                border-bottom:1px solid var(--border-color);
-            ">
-
-                ${items.map(item => {
-
-                    const height = Math.max(
-                        3,
-                        (item.depositAmount / maxValue) * 125
-                    );
-
-                    return `
-                        <div style="
-                            min-width:38px;
-                            flex:1;
-                            display:flex;
-                            flex-direction:column;
-                            justify-content:flex-end;
-                            align-items:center;
-                            gap:6px;
-                            height:100%;
-                        ">
-
-                            <div style="
-                                font-size:0.55rem;
-                                color:var(--text-secondary);
-                                white-space:nowrap;
-                            ">
-                                ${count(item.depositAmount)}
-                            </div>
-
-                            <div style="
-                                height:${height}px;
-                                width:70%;
-                                min-width:14px;
-                                background:linear-gradient(180deg,#10b981,#059669);
-                                border-radius:6px 6px 2px 2px;
-                            "></div>
-
-                            <div style="
-                                font-size:0.65rem;
-                                white-space:nowrap;
-                                color:var(--text-secondary);
-                            ">
-                                ${item.month}/${String(item.year).slice(-2)}
-                            </div>
-
-                        </div>
-                    `;
-
-                }).join('')}
-
+    const card = (icon, title, value, color, subtitle = "") => `
+        <div class="stat-card">
+            <div class="stat-icon">
+                <i class="fas ${icon}" style="color:${color};"></i>
             </div>
-        `;
-    }
+            <div class="stat-value" style="font-size:1.15rem;">
+                ${value}
+            </div>
+            <div class="stat-label">${title}</div>
+            ${subtitle ? `<small style="color:var(--text-secondary);">${subtitle}</small>` : ""}
+        </div>
+    `;
 
-    // --------------------------------------------------------
-    // جدول ماهانه
-    // --------------------------------------------------------
+    const monthlyHtml = monthlyRows.length
+        ? monthlyRows.reverse().map(([month, d]) => `
+            <tr>
+                <td>${esc(month)}</td>
+                <td>${fmtNum(d.count)}</td>
+                <td>${money(d.deposits)}</td>
+                <td>${money(d.withdrawals)}</td>
+                <td>${money(d.amount)}</td>
+            </tr>
+        `).join("")
+        : `<tr><td colspan="5" style="text-align:center;padding:20px;">
+            اطلاعات تاریخ معتبر برای تحلیل ماهانه پیدا نشد.
+           </td></tr>`;
 
-    const monthlyTable = last12Months.length
-        ? `
+    const topHtml = topMembers.length
+        ? topMembers.map((m, i) => `
+            <tr>
+                <td>${i + 1}</td>
+                <td>${esc(m.name)}</td>
+                <td>${esc(m.account)}</td>
+                <td style="font-weight:bold;color:var(--gold-color);">
+                    ${fmtNum(m.count)}
+                </td>
+                <td>${money(m.amount)}</td>
+            </tr>
+        `).join("")
+        : `<tr><td colspan="5" style="text-align:center;padding:20px;">
+            هنوز فعالیت مالی ثبت‌شده‌ای برای اعضا پیدا نشد.
+           </td></tr>`;
+
+    return `
+        <div class="info-box" style="background:linear-gradient(135deg,#0d948815,#0891b215);border-right-color:#0d9488;">
+            <i class="fas fa-chart-line" style="color:#0d9488;"></i>
+            تحلیل مدیریتی و عملکرد صندوق اتحاد
+        </div>
+
+        <div class="dashboard-section">
+            <h3><i class="fas fa-chart-pie" style="color:#0d9488;"></i>
+                نمای کلی صندوق
+            </h3>
+
+            <div class="stats-grid">
+                ${card("fa-users", "کل اعضا", fmtNum(totalMembers), "#0d9488")}
+                ${card("fa-exchange-alt", "کل تراکنش‌ها", fmtNum(totalTransactions), "#3b82f6")}
+                ${card("fa-user-check", "اعضای دارای فعالیت مالی", fmtNum(activeMembers), "#16a34a")}
+                ${card("fa-user-clock", "اعضای بدون تراکنش", fmtNum(inactiveMembers), "#f59e0b")}
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h3><i class="fas fa-money-bill-wave" style="color:#16a34a;"></i>
+                گردش مالی ثبت‌شده
+            </h3>
+
+            <div class="stats-grid">
+                ${card("fa-coins", "مجموع مبالغ تراکنش‌ها", money(totalAmount), "#0d9488")}
+                ${card("fa-arrow-circle-down", "مجموع واریزها", money(depositAmount), "#16a34a", fmtNum(depositCount) + " تراکنش")}
+                ${card("fa-arrow-circle-up", "مجموع برداشت‌ها", money(withdrawAmount), "#e67e22", fmtNum(withdrawCount) + " تراکنش")}
+            </div>
+
+            <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:12px;">
+                ${amountKey
+                    ? "مبالغ از ستون «" + esc(amountKey) + "» محاسبه شده‌اند."
+                    : "ستون مبلغ در اطلاعات تراکنش‌ها شناسایی نشد."}
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h3><i class="fas fa-wallet" style="color:#2563eb;"></i>
+                وضعیت مالی اعضا
+            </h3>
+
+            <div class="stats-grid">
+                ${card("fa-wallet", "مجموع موجودی اعضا",
+                    balanceAvailable ? money(balanceTotal) : "اطلاعات موجود نیست",
+                    "#2563eb")}
+                ${card("fa-file-invoice-dollar", "مجموع بدهی اعضا",
+                    debtAvailable ? money(debtTotal) : "اطلاعات موجود نیست",
+                    "#dc2626")}
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h3><i class="fas fa-chart-bar" style="color:#8b5cf6;"></i>
+                روند ماهانه فعالیت مالی
+            </h3>
+
             <div style="overflow-x:auto;">
-                <table class="access-table"
-                       style="min-width:520px;width:100%;">
-
+                <table class="access-table" style="min-width:520px;">
                     <thead>
                         <tr>
                             <th>ماه</th>
-                            <th>مبلغ تراکنش</th>
-                            <th>مبلغ اقساط</th>
-                            <th>جمع واریزی</th>
+                            <th>تعداد تراکنش</th>
+                            <th>واریز</th>
+                            <th>برداشت</th>
+                            <th>مجموع گردش</th>
                         </tr>
                     </thead>
-
-                    <tbody>
-                        ${last12Months.slice().reverse().map(item => `
-                            <tr>
-                                <td>${item.year}/${item.month}</td>
-                                <td>${money(item.transactionAmount)}</td>
-                                <td>${money(item.installmentAmount)}</td>
-                                <td>${money(item.depositAmount)}</td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-
+                    <tbody>${monthlyHtml}</tbody>
                 </table>
             </div>
-        `
-        : `
-            <div class="info-box">
-                اطلاعات ماهانه قابل نمایش نیست.
-            </div>
-        `;
 
-    // --------------------------------------------------------
-    // هشدارهای مدیریتی
-    // --------------------------------------------------------
-
-    const alertsHtml = alerts.map(alert => {
-
-        const color = alert.type === 'danger'
-            ? '#dc2626'
-            : alert.type === 'warning'
-                ? '#d97706'
-                : '#059669';
-
-        return `
-            <div style="
-                display:flex;
-                gap:12px;
-                align-items:flex-start;
-                padding:13px;
-                margin-bottom:9px;
-                border-radius:12px;
-                background:${color}12;
-                border-right:4px solid ${color};
-            ">
-
-                <i class="fas ${alert.icon}"
-                   style="color:${color};font-size:1.2rem;margin-top:3px;"></i>
-
-                <div>
-                    <div style="font-weight:bold;color:${color};">
-                        ${alert.title}
-                    </div>
-
-                    <div style="
-                        font-size:0.8rem;
-                        color:var(--text-secondary);
-                        margin-top:5px;
-                    ">
-                        ${alert.text}
-                    </div>
-                </div>
-
-            </div>
-        `;
-
-    }).join('');
-
-    // --------------------------------------------------------
-    // خروجی نهایی داشبورد
-    // --------------------------------------------------------
-
-    return `
-
-        <div class="info-box"
-             style="
-                background:linear-gradient(135deg,#0f766e18,#10b98118);
-                border-right-color:#10b981;
-             ">
-
-            <i class="fas fa-chart-line"
-               style="color:#10b981;"></i>
-
-            داشبورد مالی و مدیریتی صندوق اتحاد
-
+            <small style="color:var(--text-secondary);">
+                ${dateKey
+                    ? "مبنای تحلیل زمانی: " + esc(dateKey)
+                    : "ستون تاریخ در تراکنش‌ها شناسایی نشد."}
+            </small>
         </div>
 
-        <div style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-            flex-wrap:wrap;
-            gap:8px;
-            margin:12px 0;
-        ">
-
-            <div style="font-weight:bold;">
-                <i class="fas fa-calendar-alt"></i>
-                گزارش وضعیت صندوق
-            </div>
-
-            <div style="
-                font-size:0.7rem;
-                color:var(--text-secondary);
-            ">
-                آخرین اطلاعات بارگذاری‌شده
-            </div>
-
-        </div>
-
-        <!-- وضعیت کلی صندوق -->
-
-        <div class="dashboard-section"
-             style="border-right-color:#0d9488;">
-
-            <h3>
-                <i class="fas fa-university"
-                   style="color:#0d9488;"></i>
-                وضعیت کلی صندوق
+        <div class="dashboard-section">
+            <h3><i class="fas fa-trophy" style="color:#f59e0b;"></i>
+                اعضای دارای بیشترین فعالیت مالی
             </h3>
 
-            <div class="stats-grid"
-                 style="grid-template-columns:repeat(2,minmax(0,1fr));">
-
-                ${statCard(
-                    'fa-wallet',
-                    'مجموع موجودی ثبت‌شده',
-                    hasFullMemberData ? money(totalBalance) : 'نامشخص',
-                    '#059669',
-                    'جمع موجودی آخرین رکوردهای حساب‌ها'
-                )}
-
-                ${statCard(
-                    'fa-hand-holding-usd',
-                    'مطالبات وام',
-                    hasFullMemberData ? money(totalLoanBalance) : 'نامشخص',
-                    '#d97706',
-                    'مجموع مانده وام‌های ثبت‌شده'
-                )}
-
-                ${statCard(
-                    'fa-arrow-down',
-                    'جمع مبالغ تراکنش',
-                    hasHistory ? money(totalTransactionAmount) : 'نامشخص',
-                    '#2563eb',
-                    'بر اساس ستون مبلغ تراکنش'
-                )}
-
-                ${statCard(
-                    'fa-coins',
-                    'جمع واریزی ثبت‌شده',
-                    hasHistory ? money(totalDeposits) : 'نامشخص',
-                    '#7c3aed',
-                    'بر اساس ستون جمع واریزی'
-                )}
-
+            <div style="overflow-x:auto;">
+                <table class="access-table" style="min-width:480px;">
+                    <thead>
+                        <tr>
+                            <th>رتبه</th>
+                            <th>نام عضو</th>
+                            <th>شماره حساب</th>
+                            <th>تعداد تراکنش</th>
+                            <th>مجموع مبالغ</th>
+                        </tr>
+                    </thead>
+                    <tbody>${topHtml}</tbody>
+                </table>
             </div>
-
         </div>
 
-        <!-- مقرری‌ها -->
-
-        <div class="dashboard-section"
-             style="border-right-color:#2563eb;">
-
-            <h3>
-                <i class="fas fa-calendar-check"
-                   style="color:#2563eb;"></i>
-                وضعیت مقرری‌ها
+        <div class="dashboard-section">
+            <h3><i class="fas fa-info-circle" style="color:#0d9488;"></i>
+                توضیحات گزارش
             </h3>
 
-            <div class="stats-grid"
-                 style="grid-template-columns:repeat(2,minmax(0,1fr));">
-
-                ${statCard(
-                    'fa-file-invoice-dollar',
-                    'مقرری ماهانه مصوب',
-                    hasFullMemberData ? money(monthlyApproved) : 'نامشخص',
-                    '#2563eb',
-                    'جمع مقرری مصوب'
-                )}
-
-                ${statCard(
-                    'fa-wallet',
-                    'مقرری ماهانه ثبت‌شده',
-                    hasFullMemberData ? money(monthlyAssigned) : 'نامشخص',
-                    '#0891b2',
-                    'جمع مقرری آخرین اطلاعات اعضا'
-                )}
-
-                ${statCard(
-                    'fa-calendar-day',
-                    'مقرری ثبت‌شده در ماه جاری',
-                    hasHistory ? money(currentMonthSalary) : 'نامشخص',
-                    '#7c3aed',
-                    'بر اساس تاریخ تراکنش'
-                )}
-
-                ${statCard(
-                    'fa-chart-line',
-                    'واریزی ماه جاری',
-                    hasHistory ? money(currentMonthDeposits) : 'نامشخص',
-                    '#059669',
-                    'جمع واریزی‌های ثبت‌شده در ماه جاری'
-                )}
-
-            </div>
-
-            <div class="info-box" style="margin-top:12px;">
-                <i class="fas fa-info-circle"></i>
-                مقرری ثبت‌شده الزاماً به معنی مقرری وصول‌شده نیست.
-                برای محاسبه دقیق معوقات مقرری، باید اطلاعات پرداخت و بدهی
-                به‌صورت مجزا مشخص باشد.
-            </div>
-
+            <ul style="font-size:0.82rem;line-height:2;color:var(--text-secondary);padding-right:20px;">
+                <li>گزارش بر اساس اطلاعات بارگذاری‌شده برنامه تهیه شده است.</li>
+                <li>فعالیت اعضا بر اساس تعداد تراکنش‌های متصل به حساب آن‌ها محاسبه شده است.</li>
+                <li>مجموع گردش مالی به معنی موجودی فعلی صندوق نیست.</li>
+                <li>برای مقایسه دقیق‌تر دوره‌ها، وجود تاریخ معتبر در سوابق ضروری است.</li>
+            </ul>
         </div>
-
-        <!-- وام‌ها -->
-
-        <div class="dashboard-section"
-             style="border-right-color:#d97706;">
-
-            <h3>
-                <i class="fas fa-hand-holding-usd"
-                   style="color:#d97706;"></i>
-                وضعیت وام‌ها
-            </h3>
-
-            <div class="stats-grid"
-                 style="grid-template-columns:repeat(2,minmax(0,1fr));">
-
-                ${statCard(
-                    'fa-money-bill-wave',
-                    'کل مبلغ وام دریافتی ثبت‌شده',
-                    hasFullMemberData ? money(totalLoanReceived) : 'نامشخص',
-                    '#059669',
-                    'مجموع مبلغ وام دریافتی'
-                )}
-
-                ${statCard(
-                    'fa-file-invoice',
-                    'مبلغ وام مصوب',
-                    hasFullMemberData ? money(totalLoanApproved) : 'نامشخص',
-                    '#2563eb',
-                    'مجموع مبلغ وام مصوبه'
-                )}
-
-                ${statCard(
-                    'fa-hourglass-half',
-                    'وام‌های دارای مانده',
-                    hasFullMemberData ? count(activeLoans) : 'نامشخص',
-                    '#d97706',
-                    'تعداد قراردادهای دارای مانده'
-                )}
-
-                ${statCard(
-                    'fa-check-circle',
-                    'وام‌های تسویه‌شده',
-                    hasFullMemberData ? count(settledLoans) : 'نامشخص',
-                    '#059669',
-                    'بر اساس اطلاعات ثبت‌شده'
-                )}
-
-            </div>
-
-        </div>
-
-        <!-- اقساط -->
-
-        <div class="dashboard-section"
-             style="border-right-color:#9333ea;">
-
-            <h3>
-                <i class="fas fa-receipt"
-                   style="color:#9333ea;"></i>
-                وضعیت اقساط
-            </h3>
-
-            <div class="stats-grid"
-                 style="grid-template-columns:repeat(2,minmax(0,1fr));">
-
-                ${statCard(
-                    'fa-check-circle',
-                    'اقساط پرداخت‌شده',
-                    hasFullMemberData ? count(totalPaidInstallments) : 'نامشخص',
-                    '#059669',
-                    'تعداد اقساط ثبت‌شده به‌عنوان پرداخت‌شده'
-                )}
-
-                ${statCard(
-                    'fa-hourglass-half',
-                    'اقساط باقی‌مانده',
-                    hasFullMemberData ? count(totalRemainingInstallments) : 'نامشخص',
-                    '#2563eb',
-                    'تعداد اقساط باقی‌مانده'
-                )}
-
-                ${statCard(
-                    'fa-exclamation-circle',
-                    'اقساط معوق',
-                    hasFullMemberData ? count(totalOverdueInstallments) : 'نامشخص',
-                    '#dc2626',
-                    'تعداد اقساط معوق ثبت‌شده'
-                )}
-
-                ${statCard(
-                    'fa-money-bill',
-                    'مبلغ قسط واریزی ماه جاری',
-                    hasHistory ? money(currentMonthInstallments) : 'نامشخص',
-                    '#7c3aed',
-                    'بر اساس تراکنش‌های ماه جاری'
-                )}
-
-            </div>
-
-            <div class="info-box" style="margin-top:12px;">
-                <i class="fas fa-info-circle"></i>
-                مبلغ دقیق اقساط معوق و تاریخ سررسیدها در ساختار فعلی
-                به‌صورت کامل قابل محاسبه نیست.
-            </div>
-
-        </div>
-
-        <!-- گردش مالی -->
-
-        <div class="dashboard-section"
-             style="border-right-color:#0891b2;">
-
-            <h3>
-                <i class="fas fa-chart-area"
-                   style="color:#0891b2;"></i>
-                گردش مالی صندوق
-            </h3>
-
-            <div class="stats-grid"
-                 style="grid-template-columns:repeat(2,minmax(0,1fr));">
-
-                ${statCard(
-                    'fa-money-bill-transfer',
-                    'جمع مبلغ تراکنش‌ها',
-                    hasHistory ? money(totalTransactionAmount) : 'نامشخص',
-                    '#2563eb',
-                    'مجموع ستون مبلغ تراکنش'
-                )}
-
-                ${statCard(
-                    'fa-coins',
-                    'جمع مبالغ قسط واریزی',
-                    hasHistory ? money(totalInstallmentReceived) : 'نامشخص',
-                    '#059669',
-                    'مجموع ستون مبلغ قسط واریزی'
-                )}
-
-                ${statCard(
-                    'fa-calendar-check',
-                    'واریزی ماه جاری',
-                    hasHistory ? money(currentMonthDeposits) : 'نامشخص',
-                    '#7c3aed',
-                    'مجموع ستون جمع واریزی'
-                )}
-
-                ${statCard(
-                    'fa-list',
-                    'تعداد تراکنش‌های دارای تاریخ',
-                    hasHistory ? count(monthlyRows.reduce((s, m) => s + m.count, 0)) : 'نامشخص',
-                    '#0891b2',
-                    'تراکنش‌های دارای تاریخ معتبر'
-                )}
-
-            </div>
-
-            <div style="margin-top:18px;font-weight:bold;">
-                روند ماهانه جمع واریزی‌ها
-            </div>
-
-            ${renderBarChart(last12Months)}
-
-            <div style="margin-top:18px;font-weight:bold;">
-                گزارش ماهانه
-            </div>
-
-            ${monthlyTable}
-
-        </div>
-
-        <!-- هشدارها -->
-
-        <div class="dashboard-section"
-             style="border-right-color:#dc2626;">
-
-            <h3>
-                <i class="fas fa-bell"
-                   style="color:#dc2626;"></i>
-                هشدارهای مدیریتی
-            </h3>
-
-            ${alertsHtml}
-
-        </div>
-
-        <!-- توضیح شفافیت محاسبات -->
-
-        <div class="dashboard-section"
-             style="border-right-color:#64748b;">
-
-            <h3>
-                <i class="fas fa-shield-alt"
-                   style="color:#64748b;"></i>
-                وضعیت اعتبار گزارش
-            </h3>
-
-            <div style="
-                font-size:0.8rem;
-                line-height:2;
-                color:var(--text-secondary);
-            ">
-
-                <div>
-                    <i class="fas fa-check-circle" style="color:#059669;"></i>
-                    مرجع اطلاعات اعضا: data1.xlsx
-                </div>
-
-                <div>
-                    <i class="fas fa-check-circle" style="color:#059669;"></i>
-                    انتخاب آخرین رکورد هر حساب بر اساس ID
-                </div>
-
-                <div>
-                    <i class="fas fa-check-circle" style="color:#059669;"></i>
-                    استفاده از ستون‌های مالی واقعی اکسل
-                </div>
-
-                <div>
-                    <i class="fas fa-check-circle" style="color:#059669;"></i>
-                    عدم نمایش اطلاعات شخصی اعضا
-                </div>
-
-                <div>
-                    <i class="fas fa-info-circle" style="color:#d97706;"></i>
-                    محاسبه دارایی، بدهی و خالص سرمایه صندوق
-                    نیازمند تفکیک حسابداری ورودی‌ها و خروجی‌هاست.
-                </div>
-
-            </div>
-
-        </div>
-
     `;
 }
-```
