@@ -370,7 +370,52 @@ function getMemberRealBalance(memberId) {
     const m = members.find(x => x.id === memberId);
     return m ? (m.balance || 0) : 0;
 }
+// دریافت اطلاعات مالی واقعی هر عضو از آخرین تراکنش
+function getMemberFinancialSnapshot(member) {
+    const txns = transactionsByMember.get(String(member.id)) || [];
 
+    let latestTx = null;
+    let latestId = -1;
+
+    txns.forEach(tx => {
+        const rawId = tx._transactionId || tx['ID'] || tx.ID || 0;
+        const id = parseInt(String(rawId).replace(/[,\s]/g, ''), 10) || 0;
+
+        if (!latestTx || id >= latestId) {
+            latestId = id;
+            latestTx = tx;
+        }
+    });
+
+    function getValue(field, fallback) {
+        if (
+            latestTx &&
+            latestTx[field] !== undefined &&
+            latestTx[field] !== null &&
+            latestTx[field] !== ''
+        ) {
+            const raw = latestTx[field];
+            const value = typeof raw === 'number'
+                ? raw
+                : Number(String(raw).replace(/[,،٬\s]/g, ''));
+
+            if (Number.isFinite(value)) return value;
+        }
+
+        return Number(fallback) || 0;
+    }
+
+    return {
+        latestTx: latestTx,
+        balance: getValue('موجودی', member.balance),
+        loanBalance: getValue('مانده وام', member.loanBalance),
+        savingsStatus: getValue('وضعیت پس انداز', member.savingsStatus),
+        paidInstallments: getValue('تعداد قسط پرداخت شده', member.paidInstallments),
+        remainingInstallments: getValue('تعداد قسط مانده', member.remainingInstallments),
+        overdueInstallments: getValue('تعداد قسط معوقه', member.overdueInstallments),
+        totalInstallments: Number(member.totalInstallments) || 0
+    };
+}
 function computeFamilyScores() {
     if (!members || members.length === 0) return [];
     const families = {};
