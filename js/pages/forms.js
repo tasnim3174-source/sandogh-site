@@ -78,7 +78,14 @@ function renderFormsContent() {
                         در حال ساخت
                     </button>
                 </div>
-
+<!-- پیگیری فرم‌های ارسالی من -->
+<div onclick="openMyFormsHistory()" style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.3);border-radius:16px;padding:16px;cursor:pointer;text-align:center;">
+    <div style="width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.5rem;color:#fff;">
+        <i class="fas fa-clipboard-list"></i>
+    </div>
+    <div style="font-weight:800;color:var(--text-primary);font-size:0.95rem;margin-bottom:4px;">پیگیری فرم‌های ارسالی من</div>
+    <div style="font-size:0.75rem;color:var(--text-secondary);">مشاهده وضعیت تأیید یا رد درخواست‌ها</div>
+</div>
                 <!-- جای فرم‌های بعدی -->
                 <div style="background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.1);border-radius:16px;padding:16px;text-align:center;opacity:0.5;">
                     <div style="width:50px;height:50px;border-radius:14px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.5rem;color:#9ca3af;">
@@ -355,7 +362,236 @@ async function submitDepositWithdraw(e) {
     }
 }
 
+// ============================================================
+// پیگیری فرم‌های ارسالی عضو
+// ============================================================
 
+async function openMyFormsHistory() {
+
+    var old = document.getElementById('myFormsHistoryModal');
+    if (old) old.remove();
+
+    var modalHtml = `
+        <div id="myFormsHistoryModal" style="
+            position:fixed;inset:0;background:rgba(0,0,0,0.85);
+            z-index:999999;display:flex;align-items:center;
+            justify-content:center;padding:12px;">
+
+            <div style="
+                background:var(--card-bg,#1a1a2e);
+                border:1px solid rgba(139,92,246,0.4);
+                border-radius:18px;padding:18px;
+                width:100%;max-width:550px;
+                max-height:85vh;overflow-y:auto;">
+
+                <div style="display:flex;justify-content:space-between;
+                    align-items:center;margin-bottom:18px;">
+                    <strong style="font-size:1rem;">
+                        <i class="fas fa-clipboard-list" style="color:#a78bfa;"></i>
+                        پیگیری فرم‌های ارسالی من
+                    </strong>
+
+                    <button onclick="closeMyFormsHistory()"
+                        style="border:0;background:rgba(255,255,255,.1);
+                        color:var(--text-primary);border-radius:50%;
+                        width:32px;height:32px;cursor:pointer;">✕</button>
+                </div>
+
+                <div id="myFormsHistoryContent"
+                    style="text-align:center;padding:25px;">
+                    ⏳ در حال دریافت سوابق از سرور...
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    try {
+
+        var member = members.find(
+            m => String(m.id) === String(currentUser.memberId)
+        ) || {};
+
+        // شماره حساب مبنای جست‌وجوی سوابق است.
+        var lookupId = String(
+            member.accountNumber ||
+            currentUser.accountNumber ||
+            member.id ||
+            currentUser.username ||
+            ''
+        ).trim();
+
+        if (!lookupId) {
+            throw new Error('شناسه عضو یا شماره حساب پیدا نشد.');
+        }
+
+        var url = ADMIN_URL +
+            '?action=getMyFormsHistory&user=' +
+            encodeURIComponent(lookupId);
+
+        var response = await fetch(url, {
+            method: 'GET',
+            cache: 'no-cache'
+        });
+
+        if (!response.ok) {
+            throw new Error('ارتباط با سرور ناموفق بود.');
+        }
+
+        var data = await response.json();
+
+        if (!data || data.ok !== true) {
+            throw new Error(data.error || 'دریافت سوابق ناموفق بود.');
+        }
+
+        var history = Array.isArray(data.history)
+            ? data.history
+            : [];
+
+        var content = document.getElementById(
+            'myFormsHistoryContent'
+        );
+
+        if (!content) return;
+
+        if (history.length === 0) {
+            content.innerHTML = `
+                <div style="padding:25px;color:var(--text-secondary);">
+                    <i class="fas fa-folder-open"
+                       style="font-size:2.5rem;color:#a78bfa;"></i>
+                    <p>هنوز سابقه‌ای از فرم‌های ارسالی شما ثبت نشده است.</p>
+                </div>
+            `;
+            return;
+        }
+
+        var html = `
+            <div style="text-align:right;margin-bottom:15px;
+                color:var(--text-secondary);font-size:.85rem;">
+                تعداد سوابق: ${history.length}
+            </div>
+        `;
+
+        history.forEach(function(item) {
+
+            var status = String(item.status || 'pending');
+
+            var statusText = 'در انتظار بررسی';
+            var statusColor = '#f59e0b';
+            var statusIcon = 'fa-clock';
+
+            if (status === 'approved') {
+                statusText = 'تأیید شده';
+                statusColor = '#10b981';
+                statusIcon = 'fa-check-circle';
+            } else if (status === 'rejected') {
+                statusText = 'رد شده';
+                statusColor = '#ef4444';
+                statusIcon = 'fa-times-circle';
+            } else if (status === 'signed') {
+                statusText = 'امضا و ثبت شده';
+                statusColor = '#3b82f6';
+                statusIcon = 'fa-file-signature';
+            }
+
+            var title = escapeHtml(
+                item.title || item.typeLabel || 'فرم ارسالی'
+            );
+
+            var date = escapeHtml(
+                item.date ||
+                (item.timestamp
+                    ? new Date(item.timestamp).toLocaleDateString('fa-IR')
+                    : '')
+            );
+
+            var description = escapeHtml(item.description || '');
+
+            var method = escapeHtml(item.method || '');
+
+            html += `
+                <div style="
+                    border:1px solid rgba(139,92,246,.25);
+                    border-radius:14px;padding:14px;
+                    margin-bottom:12px;text-align:right;
+                    background:rgba(139,92,246,.04);">
+
+                    <div style="font-weight:800;font-size:.95rem;
+                        margin-bottom:10px;color:var(--text-primary);">
+                        ${title}
+                    </div>
+
+                    <div style="display:flex;justify-content:space-between;
+                        align-items:center;gap:8px;flex-wrap:wrap;
+                        margin-bottom:10px;">
+
+                        <span style="
+                            background:${statusColor}20;
+                            color:${statusColor};
+                            padding:6px 10px;border-radius:20px;
+                            font-size:.78rem;font-weight:800;">
+                            <i class="fas ${statusIcon}"></i>
+                            ${statusText}
+                        </span>
+
+                        <span style="font-size:.78rem;
+                            color:var(--text-secondary);">
+                            <i class="fas fa-calendar"></i>
+                            ${date}
+                        </span>
+                    </div>
+
+                    ${method ? `
+                        <div style="font-size:.8rem;margin-bottom:6px;
+                            color:var(--text-secondary);">
+                            روش تراکنش: ${method}
+                        </div>
+                    ` : ''}
+
+                    ${description ? `
+                        <div style="font-size:.82rem;line-height:1.8;
+                            color:var(--text-secondary);">
+                            ${description}
+                        </div>
+                    ` : ''}
+
+                </div>
+            `;
+        });
+
+        content.innerHTML = html;
+
+    } catch (error) {
+
+        console.error('openMyFormsHistory:', error);
+
+        var content = document.getElementById(
+            'myFormsHistoryContent'
+        );
+
+        if (content) {
+            content.innerHTML = `
+                <div style="color:#ef4444;padding:20px;">
+                    <i class="fas fa-exclamation-circle"></i>
+                    ${escapeHtml(error.message)}
+                    <br><br>
+                    <button onclick="openMyFormsHistory()"
+                        style="padding:9px 18px;border:0;
+                        border-radius:8px;background:#8b5cf6;
+                        color:white;cursor:pointer;font-family:inherit;">
+                        تلاش مجدد
+                    </button>
+                </div>
+            `;
+        }
+    }
+}
+
+function closeMyFormsHistory() {
+    var modal = document.getElementById('myFormsHistoryModal');
+    if (modal) modal.remove();
+}
 // ============================================================
 // 🆕 در معرض عموم قرار دادن توابع
 // ============================================================
@@ -364,3 +600,5 @@ window.openDepositWithdrawForm = openDepositWithdrawForm;
 window.closeDepositWithdrawModal = closeDepositWithdrawModal;
 window.setTxType = setTxType;
 window.submitDepositWithdraw = submitDepositWithdraw;
+window.openMyFormsHistory = openMyFormsHistory;
+window.closeMyFormsHistory = closeMyFormsHistory;
