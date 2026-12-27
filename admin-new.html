@@ -345,6 +345,73 @@ line-height:1.9;white-space:pre-wrap
 <div id="uploadResult" class="muted" style="margin-top:12px"></div>
 </div>
 </section>
+  // ============================================================
+// آپلود فایل پیام‌های صندوق sms۱۳۹۸.xlsx
+// ============================================================
+
+async function uploadSmsExcel() {
+  const file = $('smsFile').files[0];
+
+  if (!file) {
+    alert('ابتدا فایل sms۱۳۹۸.xlsx را انتخاب کنید.');
+    return;
+  }
+
+  if (!confirm('پیام‌های فایل انتخاب‌شده بررسی و به پیام‌های قبلی اضافه شوند؟')) {
+    return;
+  }
+
+  $('smsUploadResult').textContent = 'در حال آماده‌سازی فایل...';
+
+  try {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(
+        ...bytes.subarray(i, i + 0x8000)
+      );
+    }
+
+    const base64 = btoa(binary);
+
+    $('smsUploadResult').textContent =
+      'در حال ارسال و پردازش پیام‌ها...';
+
+    const response = await fetch(API, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify({
+        action: 'uploadSmsExcel',
+        session: SESSION,
+        fileContent: base64
+      })
+    });
+
+    const result = await response.json();
+
+    if (!result.ok) {
+      throw new Error(result.error || 'پردازش فایل ناموفق بود.');
+    }
+
+    $('smsUploadResult').textContent =
+      'ثبت پیام‌ها با موفقیت انجام شد.\n' +
+      'تعداد ردیف‌ها: ' + result.totalRows + '\n' +
+      'پیام‌های جدید: ' + result.newMessages + '\n' +
+      'تکراری: ' + result.duplicates + '\n' +
+      'شماره‌های تطبیق‌نیافته: ' + result.unmatched + '\n' +
+      'ردیف‌های نامعتبر: ' + result.invalidRows;
+
+    $('smsFile').value = '';
+
+  } catch (error) {
+    $('smsUploadResult').textContent =
+      'خطا در ثبت پیام‌ها: ' + error.message;
+  }
+}
 
 <section id="page-members" class="page">
 <div class="toolbar">
