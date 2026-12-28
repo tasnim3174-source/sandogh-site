@@ -871,14 +871,22 @@ async function uploadSmsExcel() {
       throw new Error(result.error || 'پردازش فایل ناموفق بود.');
     }
 
-    $('smsUploadResult').textContent =
-      'ثبت پیام‌ها با موفقیت انجام شد.\n' +
-      'تعداد ردیف‌ها: ' + result.totalRows + '\n' +
-      'پیام‌های جدید: ' + result.newMessages + '\n' +
-      'تکراری: ' + result.duplicates + '\n' +
-      'شماره‌های تطبیق‌نیافته: ' + result.unmatched + '\n' +
-      'ردیف‌های نامعتبر: ' + result.invalidRows;
-
+    if (result.testMode) {
+  $('smsUploadResult').textContent =
+    'آزمایش فایل با موفقیت انجام شد؛ هیچ پیامی ذخیره نشد.\n' +
+    'تعداد ردیف‌ها: ' + result.totalRows + '\n' +
+    'شماره‌های تطبیق‌یافته: ' + result.matched + '\n' +
+    'شماره‌های تطبیق‌نیافته: ' + result.unmatched + '\n' +
+    'ردیف‌های نامعتبر: ' + result.invalidRows;
+} else {
+  $('smsUploadResult').textContent =
+    'ثبت پیام‌ها با موفقیت انجام شد.\n' +
+    'تعداد ردیف‌ها: ' + result.totalRows + '\n' +
+    'پیام‌های جدید: ' + result.newMessages + '\n' +
+    'تکراری: ' + result.duplicates + '\n' +
+    'شماره‌های تطبیق‌نیافته: ' + result.unmatched + '\n' +
+    'ردیف‌های نامعتبر: ' + result.invalidRows;
+}
     $('smsFile').value = '';
 
   } catch (error) {
