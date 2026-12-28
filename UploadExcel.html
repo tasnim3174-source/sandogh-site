@@ -30,7 +30,19 @@ button:disabled{opacity:.5}
 
 <section class="card" id="loginCard">
 <h2>ورود به صفحه آپلود</h2>
-<input id="password" type="password" placeholder="رمز ورود">
+<input
+  type="text"
+  id="username"
+  placeholder="نام کاربری"
+  autocomplete="username"
+>
+
+<input
+  type="password"
+  id="password"
+  placeholder="رمز عبور"
+  autocomplete="current-password"
+>
 <button onclick="login()">ورود</button>
 <div id="loginStatus" class="status"></div>
 </section>
@@ -65,12 +77,7 @@ const API='https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVP
 const PAGE_PASSWORD='Etehad@1405';
 
 let SESSION='';
- <input
-  type="text"
-  id="username"
-  placeholder="نام کاربری"
-  autocomplete="username"
->
+
 
 function $(id){
  return document.getElementById(id);
