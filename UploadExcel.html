@@ -184,6 +184,7 @@ async function uploadExcel(){
  }
 }
 
+
 async function uploadSmsExcel(){
  const file=$('smsFile').files[0];
 
@@ -217,19 +218,21 @@ async function uploadSmsExcel(){
     'ثبت پیام‌ها موفق بود.\n'+
     'تعداد ردیف‌ها: '+result.totalRows+'\n'+
     'پیام‌های جدید: '+result.newMessages+'\n'+
+    'پیام‌های تطبیق‌یافته: '+(result.matchedMessages||0)+'\n'+
+    'پیام‌های تطبیق‌یافته در سطح خانواده: '+(result.familyMatchedMessages||0)+'\n'+
+    'پیام‌های به‌روزرسانی‌شده: '+(result.updatedMessages||0)+'\n'+
     'تکراری: '+result.duplicates+'\n'+
     'شماره‌های تطبیق‌نیافته: '+result.unmatched+'\n'+
     'ردیف‌های نامعتبر: '+result.invalidRows;
   }
 
-  $('smsFile').value='';
-
- }catch(e){
-  $('smsUploadResult').textContent='خطا: '+e.message;
+ }catch(err){
+  $('smsUploadResult').textContent='خطا: '+err.message;
  }finally{
   btn.disabled=false;
  }
 }
+
 </script>
 </body>
 </html>
