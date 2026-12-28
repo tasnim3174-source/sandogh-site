@@ -65,47 +65,58 @@ const API='https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVP
 const PAGE_PASSWORD='Etehad@1405';
 
 let SESSION='';
+ <input
+  type="text"
+  id="username"
+  placeholder="نام کاربری"
+  autocomplete="username"
+>
 
 function $(id){
  return document.getElementById(id);
 }
 
-async function login(){
- if($('password').value!==PAGE_PASSWORD){
-  $('loginStatus').textContent='رمز ورود اشتباه است.';
-  return;
- }
 
- $('loginStatus').textContent='در حال بررسی مجوز مدیریتی...';
+async function login() {
+  const username = $('username').value.trim();
+  const password = $('password').value;
 
- try{
-  const ticket=new URLSearchParams(location.search).get('ct');
-
-  if(!ticket){
-   throw new Error('لینک فاقد مجوز شورا است. باید صفحه را با لینک دارای ct باز کنید.');
+  if (!username || !password) {
+    $('loginStatus').textContent = 'نام کاربری و رمز عبور را وارد کنید.';
+    return;
   }
 
-  const url=new URL(API);
-  url.searchParams.set('action','verifyCouncilToken');
-  url.searchParams.set('token',ticket);
+  $('loginStatus').textContent = 'در حال بررسی نام کاربری و رمز عبور...';
 
-  const response=await fetch(url,{cache:'no-store'});
-  const data=await response.json();
+  try {
+    const response = await fetch(API, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify({
+        action: 'uploadPageLogin',
+        username: username,
+        password: password
+      })
+    });
 
-  if(!data.ok||!data.sessionToken){
-   throw new Error(data.error||'مجوز تأیید نشد.');
+    const data = await response.json();
+
+    if (!data.ok || !data.sessionToken) {
+      throw new Error(data.error || 'ورود ناموفق بود.');
+    }
+
+    SESSION = data.sessionToken;
+
+    $('loginCard').classList.add('hidden');
+    $('uploadArea').classList.remove('hidden');
+
+  } catch (e) {
+    $('loginStatus').textContent = 'خطا: ' + e.message;
   }
-
-  SESSION=data.sessionToken;
-  history.replaceState({},'',location.pathname);
-
-  $('loginCard').classList.add('hidden');
-  $('uploadArea').classList.remove('hidden');
-
- }catch(e){
-  $('loginStatus').textContent='خطا: '+e.message;
- }
 }
+
 
 async function fileToBase64(file){
  const buffer=await file.arrayBuffer();
