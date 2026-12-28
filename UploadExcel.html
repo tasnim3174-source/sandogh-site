@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>آپلود فایل‌های صندوق اتحاد</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#f2f5fb;font-family:Tahoma,Arial;color:#17243b}
+main{max-width:620px;margin:35px auto}
+header{text-align:center;margin-bottom:25px}
+.card{background:white;border:1px solid #e3eaf4;border-radius:17px;padding:20px;margin:15px 0;box-shadow:0 8px 25px #00000008}
+h1{font-size:21px}
+h2{font-size:16px;margin-top:0}
+p{font-size:12px;line-height:2;color:#718096}
+input{width:100%;padding:13px;border:1px solid #dce4ef;border-radius:10px;font:14px Tahoma;margin:8px 0}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#356ae6;color:white;font:14px Tahoma;cursor:pointer;margin-top:10px}
+button:disabled{opacity:.5}
+.status{white-space:pre-wrap;font-size:12px;line-height:2;margin-top:12px;color:#31558e}
+.warning{background:#fff5df;color:#8a5a08;padding:12px;border-radius:10px;font-size:11px;line-height:2}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>📤 مرکز آپلود فایل‌های صندوق اتحاد</h1>
+<p>به‌روزرسانی اطلاعات اعضا و ثبت پیامک‌ها</p>
+</header>
+
+<section class="card" id="loginCard">
+<h2>ورود به صفحه آپلود</h2>
+<input id="password" type="password" placeholder="رمز ورود">
+<button onclick="login()">ورود</button>
+<div id="loginStatus" class="status"></div>
+</section>
+
+<div id="uploadArea" class="hidden">
+<div class="warning">
+برای آپلود، علاوه بر رمز این صفحه، لینک باید دارای مجوز معتبر شورا باشد.
+</div>
+
+<section class="card">
+<h2>۱. آپلود فایل data1.xlsx</h2>
+<p>فایل اصلی اطلاعات اعضا را انتخاب کنید. نسخه قبلی در GitHub جایگزین می‌شود.</p>
+<input id="excelFile" type="file" accept=".xlsx,.xls">
+<button id="excelBtn" onclick="uploadExcel()">آپلود و جایگزینی data1.xlsx</button>
+<div id="uploadResult" class="status"></div>
+</section>
+
+<section class="card">
+<h2>۲. آپلود فایل sms۱۳۹۸.xlsx</h2>
+<p>پیام‌های فایل انتخاب‌شده بررسی و به پیام‌های قبلی اضافه می‌شوند.</p>
+<input id="smsFile" type="file" accept=".xlsx,.xls">
+<button id="smsBtn" onclick="uploadSmsExcel()">ارسال و پردازش پیامک‌ها</button>
+<div id="smsUploadResult" class="status"></div>
+</section>
+</div>
+</main>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVPfuTv08_EO1Vys0YNauITE0cGrKYypxHeNhLcjr/exec';
+
+// رمز ورود صفحه
+const PAGE_PASSWORD='Etehad@1405';
+
+let SESSION='';
+
+function $(id){
+ return document.getElementById(id);
+}
+
+async function login(){
+ if($('password').value!==PAGE_PASSWORD){
+  $('loginStatus').textContent='رمز ورود اشتباه است.';
+  return;
+ }
+
+ $('loginStatus').textContent='در حال بررسی مجوز مدیریتی...';
+
+ try{
+  const ticket=new URLSearchParams(location.search).get('ct');
+
+  if(!ticket){
+   throw new Error('لینک فاقد مجوز شورا است. باید صفحه را با لینک دارای ct باز کنید.');
+  }
+
+  const url=new URL(API);
+  url.searchParams.set('action','verifyCouncilToken');
+  url.searchParams.set('token',ticket);
+
+  const response=await fetch(url,{cache:'no-store'});
+  const data=await response.json();
+
+  if(!data.ok||!data.sessionToken){
+   throw new Error(data.error||'مجوز تأیید نشد.');
+  }
+
+  SESSION=data.sessionToken;
+  history.replaceState({},'',location.pathname);
+
+  $('loginCard').classList.add('hidden');
+  $('uploadArea').classList.remove('hidden');
+
+ }catch(e){
+  $('loginStatus').textContent='خطا: '+e.message;
+ }
+}
+
+async function fileToBase64(file){
+ const buffer=await file.arrayBuffer();
+ const bytes=new Uint8Array(buffer);
+ let binary='';
+
+ for(let i=0;i<bytes.length;i+=0x8000){
+  binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ }
+
+ return btoa(binary);
+}
+
+async function sendFile(action,file){
+ const base64=await fileToBase64(file);
+
+ const response=await fetch(API,{
+  method:'POST',
+  headers:{'Content-Type':'text/plain;charset=utf-8'},
+  body:JSON.stringify({
+   action:action,
+   session:SESSION,
+   fileContent:base64
+  })
+ });
+
+ return await response.json();
+}
+
+async function uploadExcel(){
+ const file=$('excelFile').files[0];
+
+ if(!file){
+  alert('ابتدا فایل اکسل را انتخاب کنید.');
+  return;
+ }
+
+ if(!confirm('فایل data1.xlsx جایگزین شود؟'))return;
+
+ const btn=$('excelBtn');
+ btn.disabled=true;
+ $('uploadResult').textContent='در حال ارسال فایل...';
+
+ try{
+  const result=await sendFile('uploadExcel',file);
+
+  if(!result.ok){
+   throw new Error(result.error||'آپلود ناموفق بود.');
+  }
+
+  $('uploadResult').textContent=result.message||'آپلود data1.xlsx موفق بود.';
+  $('excelFile').value='';
+
+ }catch(e){
+  $('uploadResult').textContent='خطا: '+e.message;
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+async function uploadSmsExcel(){
+ const file=$('smsFile').files[0];
+
+ if(!file){
+  alert('ابتدا فایل پیامک را انتخاب کنید.');
+  return;
+ }
+
+ if(!confirm('فایل پیامک برای پردازش ارسال شود؟'))return;
+
+ const btn=$('smsBtn');
+ btn.disabled=true;
+ $('smsUploadResult').textContent='در حال ارسال و پردازش پیامک‌ها...';
+
+ try{
+  const result=await sendFile('uploadSmsExcel',file);
+
+  if(!result.ok){
+   throw new Error(result.error||'پردازش ناموفق بود.');
+  }
+
+  if(result.testMode){
+   $('smsUploadResult').textContent=
+    'آزمایش فایل موفق بود؛ پیامی ذخیره نشد.\n'+
+    'تعداد ردیف‌ها: '+result.totalRows+'\n'+
+    'شماره‌های تطبیق‌یافته: '+result.matched+'\n'+
+    'شماره‌های تطبیق‌نیافته: '+result.unmatched+'\n'+
+    'ردیف‌های نامعتبر: '+result.invalidRows;
+  }else{
+   $('smsUploadResult').textContent=
+    'ثبت پیام‌ها موفق بود.\n'+
+    'تعداد ردیف‌ها: '+result.totalRows+'\n'+
+    'پیام‌های جدید: '+result.newMessages+'\n'+
+    'تکراری: '+result.duplicates+'\n'+
+    'شماره‌های تطبیق‌نیافته: '+result.unmatched+'\n'+
+    'ردیف‌های نامعتبر: '+result.invalidRows;
+  }
+
+  $('smsFile').value='';
+
+ }catch(e){
+  $('smsUploadResult').textContent='خطا: '+e.message;
+ }finally{
+  btn.disabled=false;
+ }
+}
+</script>
+</body>
+</html>
