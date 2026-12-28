@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -6,8 +7,15 @@
     <title>نصب برنامه صندوق اتحاد</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f59e0b">
+
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Tahoma, sans-serif; }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Tahoma, sans-serif;
+        }
+
         body {
             background: linear-gradient(135deg, #1a1a2e, #16213e);
             min-height: 100vh;
@@ -17,12 +25,24 @@
             align-items: center;
             justify-content: center;
         }
-        .container { max-width: 500px; width: 100%; text-align: center; }
-        .logo { font-size: 5rem; margin-bottom: 20px; animation: bounce 2s infinite; }
+
+        .container {
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 5rem;
+            margin-bottom: 20px;
+            animation: bounce 2s infinite;
+        }
+
         @keyframes bounce {
             0%, 100% { transform: translateY(0); }
             50% { transform: translateY(-12px); }
         }
+
         h1 {
             font-size: 1.8rem;
             margin-bottom: 8px;
@@ -31,7 +51,13 @@
             -webkit-text-fill-color: transparent;
             background-clip: text;
         }
-        .subtitle { color: #9ca3af; margin-bottom: 30px; line-height: 1.7; font-size: 1rem; }
+
+        .subtitle {
+            color: #9ca3af;
+            margin-bottom: 30px;
+            line-height: 1.7;
+            font-size: 1rem;
+        }
 
         .option-card {
             background: rgba(255,255,255,0.05);
@@ -42,11 +68,34 @@
             text-align: right;
             transition: transform 0.3s, border-color 0.3s;
         }
-        .option-card:hover { transform: translateY(-4px); }
-        .option-card.pwa { border-color: rgba(16,185,129,0.4); }
-        .option-card.pwa:hover { border-color: rgba(16,185,129,0.8); }
-        .option-card.apk { border-color: rgba(59,130,246,0.4); }
-        .option-card.apk:hover { border-color: rgba(59,130,246,0.8); }
+
+        .option-card:hover {
+            transform: translateY(-4px);
+        }
+
+        .option-card.pwa {
+            border-color: rgba(16,185,129,0.4);
+        }
+
+        .option-card.pwa:hover {
+            border-color: rgba(16,185,129,0.8);
+        }
+
+        .option-card.apk {
+            border-color: rgba(59,130,246,0.4);
+        }
+
+        .option-card.apk:hover {
+            border-color: rgba(59,130,246,0.8);
+        }
+
+        .option-card.upload {
+            border-color: rgba(245,158,11,0.4);
+        }
+
+        .option-card.upload:hover {
+            border-color: rgba(245,158,11,0.8);
+        }
 
         .option-header {
             display: flex;
@@ -54,16 +103,36 @@
             gap: 12px;
             margin-bottom: 12px;
         }
-        .option-icon { font-size: 2.5rem; flex-shrink: 0; }
-        .option-title { font-size: 1.15rem; font-weight: 900; }
-        .option-title.pwa { color: #10b981; }
-        .option-title.apk { color: #3b82f6; }
+
+        .option-icon {
+            font-size: 2.5rem;
+            flex-shrink: 0;
+        }
+
+        .option-title {
+            font-size: 1.15rem;
+            font-weight: 900;
+        }
+
+        .option-title.pwa {
+            color: #10b981;
+        }
+
+        .option-title.apk {
+            color: #3b82f6;
+        }
+
+        .option-title.upload {
+            color: #f59e0b;
+        }
+
         .option-desc {
             font-size: 0.9rem;
             color: #d1d5db;
             line-height: 1.8;
             margin-bottom: 14px;
         }
+
         .badge {
             display: inline-block;
             padding: 3px 10px;
@@ -72,8 +141,21 @@
             font-weight: 800;
             margin-right: 6px;
         }
-        .badge.pwa { background: rgba(16,185,129,0.2); color: #10b981; }
-        .badge.apk { background: rgba(59,130,246,0.2); color: #3b82f6; }
+
+        .badge.pwa {
+            background: rgba(16,185,129,0.2);
+            color: #10b981;
+        }
+
+        .badge.apk {
+            background: rgba(59,130,246,0.2);
+            color: #3b82f6;
+        }
+
+        .badge.upload {
+            background: rgba(245,158,11,0.2);
+            color: #f59e0b;
+        }
 
         .action-btn {
             width: 100%;
@@ -91,16 +173,27 @@
             transition: transform 0.2s;
             text-decoration: none;
         }
-        .action-btn:active { transform: scale(0.97); }
+
+        .action-btn:active {
+            transform: scale(0.97);
+        }
+
         .action-btn.pwa {
             background: linear-gradient(135deg, #10b981, #059669);
             color: #fff;
             box-shadow: 0 6px 20px rgba(16,185,129,0.4);
         }
+
         .action-btn.apk {
             background: linear-gradient(135deg, #3b82f6, #2563eb);
             color: #fff;
             box-shadow: 0 6px 20px rgba(59,130,246,0.4);
+        }
+
+        .action-btn.upload {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #fff;
+            box-shadow: 0 6px 20px rgba(245,158,11,0.3);
         }
 
         .ios-guide {
@@ -114,13 +207,18 @@
             text-align: right;
             line-height: 1.9;
         }
-        .ios-guide strong { color: #f59e0b; display: block; margin-bottom: 6px; }
+
+        .ios-guide strong {
+            color: #f59e0b;
+            display: block;
+            margin-bottom: 6px;
+        }
 
         .footer-note {
             margin-top: 20px;
             font-size: 0.8rem;
-            color: #6b7280;
-            line-height: 1.7;
+            color: #9ca3af;
+            line-height: 1.9;
         }
 
         .back-link {
@@ -137,6 +235,7 @@
             font-family: inherit;
             cursor: pointer;
         }
+
         .back-link:hover {
             color: #f59e0b;
             border-color: rgba(245,158,11,0.4);
@@ -144,170 +243,328 @@
         }
     </style>
 </head>
+
 <body>
 
 <div class="container">
-    <div class="logo">📲</div>
-    <h1>صندوق اتحاد</h1>
-    <p class="subtitle">برای نصب برنامه، یکی از دو روش زیر رو انتخاب کن</p>
 
-    <!-- گزینه PWA -->
+    <div class="logo">📲</div>
+
+    <h1>صندوق اتحاد</h1>
+
+    <p class="subtitle">
+        دانلود و نصب برنامه‌های صندوق اتحاد
+    </p>
+
+    <!-- نصب نسخه وب PWA -->
     <div class="option-card pwa" id="pwaCard">
+
         <div class="option-header">
             <span class="option-icon">⚡</span>
             <div>
                 <div class="option-title pwa">
-                    نصب سریع
+                    نصب نسخه وب صندوق
                     <span class="badge pwa">پیشنهادی</span>
                 </div>
             </div>
         </div>
+
         <div class="option-desc">
-            ✅ بدون دانلود<br>
-            ✅ آپدیت خودکار<br>
-            ✅ نصب با یه کلیک<br>
-            ✅ کارکرد آفلاین
+            ✅ بدون دانلود فایل APK<br>
+            ✅ دریافت به‌روزرسانی خودکار<br>
+            ✅ نصب با یک کلیک<br>
+            ✅ قابلیت کارکرد آفلاین
         </div>
+
         <button class="action-btn pwa" id="pwaBtn">
             <span style="font-size:1.2rem;">📲</span>
-            <span id="pwaBtnText">نصب سریع</span>
+            <span id="pwaBtnText">نصب نسخه وب</span>
         </button>
+
         <div class="ios-guide" id="iosGuide" style="display:none;">
             <strong>📱 راهنمای نصب روی آیفون:</strong>
-            ۱. روی دکمه <b>اشتراک‌گذاری</b> (⬆️ مربع با فلش) پایین صفحه ضربه بزن<br>
-            ۲. گزینه <b>«Add to Home Screen»</b> رو انتخاب کن<br>
-            ۳. روی <b>«Add»</b> بزن تا نصب بشه ✅
+            ۱. روی دکمه اشتراک‌گذاری ضربه بزنید<br>
+            ۲. گزینه «Add to Home Screen» را انتخاب کنید<br>
+            ۳. روی «Add» بزنید تا نصب شود ✅
         </div>
+
     </div>
 
-    <!-- گزینه APK -->
+    <!-- برنامه اصلی صندوق -->
     <div class="option-card apk">
+
         <div class="option-header">
-            <span class="option-icon">📦</span>
+            <span class="option-icon">📱</span>
             <div>
                 <div class="option-title apk">
-                    دانلود فایل APK
+                    برنامه اصلی صندوق اتحاد
                     <span class="badge apk">اندروید</span>
                 </div>
             </div>
         </div>
+
         <div class="option-desc">
-            ✅ فایل نصبی کامل<br>
-            ✅ نصب راحت‌تر روی اندروید<br>
-            ✅ بدون نیاز به مرورگر<br>
-            ✅ مستقل از سایت
+            دانلود نسخه اندرویدی برنامه اصلی صندوق اتحاد
         </div>
-        <a href="app.apk" download class="action-btn apk">
-            <span style="font-size:1.2rem;">⬇️</span>
-            دانلود APK
+
+        <a
+            href="https://github.com/tasnim3174-source/sandogh-site/raw/refs/heads/main/Etehadsite.apk"
+            class="action-btn apk"
+            download
+        >
+            <span>⬇️</span>
+            دانلود برنامه اصلی صندوق
         </a>
+
+    </div>
+
+    <!-- پیام رسان صندوق -->
+    <div class="option-card apk">
+
+        <div class="option-header">
+            <span class="option-icon">💬</span>
+            <div>
+                <div class="option-title apk">
+                    پیام‌رسان صندوق اتحاد
+                    <span class="badge apk">اندروید</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="option-desc">
+            دانلود برنامه پیام‌رسان اختصاصی اعضای صندوق
+        </div>
+
+        <a
+            href="https://github.com/tasnim3174-source/sandogh-site/raw/refs/heads/main/payamrasanetehad.apk"
+            class="action-btn apk"
+            download
+        >
+            <span>⬇️</span>
+            دانلود پیام‌رسان صندوق
+        </a>
+
+    </div>
+
+        <div class="option-header">
+            <span class="option-icon">📦</span>
+            <div>
+                <div class="option-title apk">
+                    فایل نصب قبلی
+                    <span class="badge apk">APK</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="option-desc">
+            لینک دانلود قبلی برنامه حفظ شده است.
+        </div>
+
+        <a href="app.apk" download class="action-btn apk">
+            <span>⬇️</span>
+            دانلود فایل app.apk
+        </a>
+
+    </div>
+
+    <!-- صفحه آپلود اکسل -->
+    <div class="option-card upload">
+
+        <div class="option-header">
+            <span class="option-icon">📤</span>
+            <div>
+                <div class="option-title upload">
+                    صفحه آپلود اطلاعات
+                    <span class="badge upload">مدیر و حسابدار</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="option-desc">
+            ورود به صفحه اختصاصی آپلود فایل‌های اکسل صندوق
+            شامل اطلاعات اعضا و فایل پیام‌های صندوق.
+            <br>
+            🔐 ورود با نام کاربری و رمز عبور اختصاصی
+        </div>
+
+        <a
+            href="https://tasnim3174-source.github.io/sandogh-site/UploadExcel.html"
+            class="action-btn upload"
+        >
+            <span>📂</span>
+            ورود به صفحه آپلود اکسل
+        </a>
+
     </div>
 
     <div class="footer-note">
-        💡 اگه با نصب سریع مشکل داشتی، فایل APK رو دانلود کن
+        💡 برای استفاده راحت‌تر، می‌توانید نسخه وب را نصب کنید.
+        <br>
+        فایل‌های APK مخصوص دستگاه‌های اندرویدی هستند.
     </div>
 
-    <button class="back-link" onclick="goBackToApp()">✕ بستن و بازگشت به برنامه</button>
+    <button class="back-link" onclick="goBackToApp()">
+        ✕ بستن و بازگشت به برنامه
+    </button>
+
 </div>
 
 <script>
-// ============================================================
+
 // تنظیمات اولیه
-// ============================================================
 window.deferredPrompt = null;
 
-var isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-var isAndroidDevice = /Android/.test(navigator.userAgent);
-var isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches
-                       || window.navigator.standalone === true;
+var isIOSDevice =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) &&
+    !window.MSStream;
 
-// ============================================================
-// اگه نصب شده، پیام بده
-// ============================================================
+var isAndroidDevice =
+    /Android/.test(navigator.userAgent);
+
+var isStandaloneMode =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+
+
+// اگر برنامه قبلاً نصب شده باشد
 if (isStandaloneMode) {
+
     var pwaCard = document.getElementById('pwaCard');
+
     if (pwaCard) {
-        pwaCard.innerHTML = '<div style="text-align:center; padding:20px; color:#10b981; font-weight:800; font-size:1.1rem;">✅ برنامه قبلاً نصب شده</div>';
+        pwaCard.innerHTML =
+            '<div style="text-align:center; padding:20px; color:#10b981; font-weight:800; font-size:1.1rem;">✅ برنامه قبلاً نصب شده</div>';
     }
+
 }
 
-// ============================================================
-// رویداد beforeinstallprompt (اندروید/دسکتاپ)
-// ============================================================
+
+// رویداد نصب PWA
 window.addEventListener('beforeinstallprompt', function(e) {
+
     e.preventDefault();
+
     window.deferredPrompt = e;
+
     console.log('✅ beforeinstallprompt فعال شد');
+
 });
 
-// ============================================================
+
 // دکمه نصب PWA
-// ============================================================
 var pwaBtn = document.getElementById('pwaBtn');
+
 if (pwaBtn) {
+
     pwaBtn.addEventListener('click', async function() {
-        // iOS - راهنما نشون بده
+
+        // راهنمای نصب آیفون
         if (isIOSDevice) {
+
             var guide = document.getElementById('iosGuide');
-            if (guide) guide.style.display = 'block';
-            return;
-        }
-        
-        // اندروید/دسکتاپ - اگه deferredPrompt هست
-        if (window.deferredPrompt) {
-            window.deferredPrompt.prompt();
-            var choice = await window.deferredPrompt.userChoice;
-            
-            if (choice.outcome === 'accepted') {
-                console.log('✅ کاربر نصب رو قبول کرد');
-                var card = document.getElementById('pwaCard');
-                if (card) card.style.display = 'none';
-            } else {
-                console.log('❌ کاربر نصب رو رد کرد');
+
+            if (guide) {
+                guide.style.display = 'block';
             }
-            window.deferredPrompt = null;
+
             return;
         }
-        
-        // اگه deferredPrompt نیست (مرورگر پشتیبانی نمی‌کنه)
-        var msg = 'برای نصب برنامه:\n\n';
-        if (isAndroidDevice) {
-            msg += '۱. منوی مرورگر (سه نقطه) رو باز کن\n';
-            msg += '۲. گزینه «Install app» یا «Add to Home screen» رو انتخاب کن\n\n';
-            msg += 'یا از دکمه «دانلود APK» استفاده کن.';
-        } else {
-            msg += 'از دکمه «دانلود APK» استفاده کن.';
+
+
+        // نصب اندروید و دسکتاپ
+        if (window.deferredPrompt) {
+
+            window.deferredPrompt.prompt();
+
+            var choice =
+                await window.deferredPrompt.userChoice;
+
+            if (choice.outcome === 'accepted') {
+
+                console.log('✅ کاربر نصب را قبول کرد');
+
+                var card =
+                    document.getElementById('pwaCard');
+
+                if (card) {
+                    card.style.display = 'none';
+                }
+
+            } else {
+
+                console.log('❌ کاربر نصب را رد کرد');
+
+            }
+
+            window.deferredPrompt = null;
+
+            return;
         }
+
+
+        // راهنمای نصب دستی
+        var msg = 'برای نصب برنامه:\n\n';
+
+        if (isAndroidDevice) {
+
+            msg += '۱. منوی مرورگر (سه نقطه) را باز کنید\n';
+            msg += '۲. گزینه Install app یا Add to Home screen را انتخاب کنید\n\n';
+            msg += 'یا از دکمه دانلود برنامه اندرویدی استفاده کنید.';
+
+        } else {
+
+            msg += 'از گزینه نصب نسخه وب یا لینک دانلود برنامه استفاده کنید.';
+
+        }
+
         alert(msg);
+
     });
+
 }
 
-// ============================================================
-// تشخیص iOS - تغییر متن دکمه
-// ============================================================
+
+// تشخیص آیفون
 if (isIOSDevice && !isStandaloneMode) {
-    var btnText = document.getElementById('pwaBtnText');
-    if (btnText) btnText.textContent = 'راهنمای نصب';
-}
 
-// ============================================================
-// دکمه بازگشت
-// ============================================================
-function goBackToApp() {
-    // اگه از یه صفحه‌ای اومده
-    if (window.history.length > 1) {
-        window.history.back();
-    } else {
-        // مستقیم برو به منو
-        window.location.href = 'index.html';
+    var btnText =
+        document.getElementById('pwaBtnText');
+
+    if (btnText) {
+        btnText.textContent = 'راهنمای نصب';
     }
+
 }
 
-// ============================================================
-// لاگ
-// ============================================================
-console.log('📱 دستگاه:', isIOSDevice ? 'iOS' : (isAndroidDevice ? 'Android' : 'Desktop'));
-console.log('📲 حالت نصب:', isStandaloneMode ? 'نصب شده ✅' : 'نصب نشده');
+
+// دکمه بازگشت
+function goBackToApp() {
+
+    if (window.history.length > 1) {
+
+        window.history.back();
+
+    } else {
+
+        window.location.href = 'index.html';
+
+    }
+
+}
+
+
+// گزارش وضعیت
+console.log(
+    '📱 دستگاه:',
+    isIOSDevice ? 'iOS' :
+    (isAndroidDevice ? 'Android' : 'Desktop')
+);
+
+console.log(
+    '📲 حالت نصب:',
+    isStandaloneMode ? 'نصب شده ✅' : 'نصب نشده'
+);
+
 </script>
 
 </body>
