@@ -25,7 +25,7 @@ var chartInstances = {};
 var lastVisitInfo = {};
 
 // ===== آدرس‌های API =====
-var ADMIN_URL = 'https://script.google.com/macros/s/AKfycbxN3lDjLcnSDGNwWqhpi1n0YsYXVPfuTv08_EO1Vys0YNauITE0cGrKYypxHeNhLcjr/exec';
+var ADMIN_URL = 'https://script.google.com/macros/s/AKfycbwXTUOlyPYRnxiFaeAvMgM_2vGwxOSWG1p05gc-N6yQVGyJ9xYswjcQRXs7DD9phqfl/exec';
 var STMT_API = ADMIN_URL;
 var SHOP_URL = ADMIN_URL;
 var COUNCIL_URL = ADMIN_URL;
